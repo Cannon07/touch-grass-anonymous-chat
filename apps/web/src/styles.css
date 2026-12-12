@@ -98,7 +98,7 @@ button:disabled { cursor: default; }
 .people a[aria-current] { background: var(--mist); }
 @media (hover: hover) { .people button:hover, .people a:hover { background: var(--mist); } }
 .people strong { font-weight: 700; }
-.people button > span, .people a > span:not(.aside) { flex: 1; min-width: 0; display: grid; }
+.people button > span:not(.face), .people a > span:not(.aside, .face) { flex: 1; min-width: 0; display: grid; }
 .people span > span { color: var(--stone); font-size: 0.9375rem; overflow-wrap: anywhere; }
 .people a span > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .people em { flex: none; font-style: normal; font-size: 0.875rem; color: var(--meadow); font-weight: 600; }

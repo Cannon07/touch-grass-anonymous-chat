@@ -227,6 +227,6 @@ export async function buildApp(sql: Sql, options: Options) {
     socket.on("error", () => socket.close());
   });
 
-  if (options.devTools ?? config.devTools) registerDevTools(app, sql, chats, who);
+  if (options.devTools ?? config.devTools) registerDevTools(app, sql, chats, who, signIn);
   return app;
 }
