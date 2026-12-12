@@ -16,6 +16,11 @@ export const config = {
   webOrigin: required("WEB_ORIGIN", "http://localhost:5190"),
   /** Fake users and shortcuts. Refuses to turn on in production. */
   devTools: !production && process.env.DEV_TOOLS === "1",
+  /**
+   * Signs people in with just a phone number, so testing doesn't need codes. Anyone who can reach
+   * the server can then sign in as anyone, so this can't be turned on in production.
+   */
+  skipLoginCode: !production && process.env.SKIP_LOGIN_CODE === "1",
 };
 
 /** Product rules from docs/spec.md. All of these are starting guesses to tune with real usage. */

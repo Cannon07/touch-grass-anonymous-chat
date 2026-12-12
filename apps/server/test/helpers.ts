@@ -12,7 +12,7 @@ const TEST_DB = "touchgrass_test";
 
 export const park = latLngToCell(51.5073, -0.1657, GRID_RESOLUTION);
 
-export async function setUp(options: { devTools?: boolean } = {}) {
+export async function setUp(options: { devTools?: boolean; skipLoginCode?: boolean } = {}) {
   const root = connect(admin);
   await root.unsafe(`drop database if exists ${TEST_DB} with (force)`);
   await root.unsafe(`create database ${TEST_DB}`);
@@ -21,7 +21,7 @@ export async function setUp(options: { devTools?: boolean } = {}) {
   await migrate(sql);
 
   const codes = new Map<string, string>();
-  const app = await buildApp(sql, { sendCode: (phone, code) => void codes.set(phone, code), devTools: options.devTools ?? false });
+  const app = await buildApp(sql, { sendCode: (phone, code) => void codes.set(phone, code), devTools: options.devTools ?? false, skipLoginCode: options.skipLoginCode ?? false });
   await app.ready();
   // Everything any browser was sent, for checkPrivacy.
   const seen: { by: Person; what: string }[] = [];

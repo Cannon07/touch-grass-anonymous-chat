@@ -31,7 +31,8 @@ export type Target = { kind: "nearby" | "people" | "chats"; id: string; name: st
 
 export const api = {
   me: () => call<Me>("GET", "/me"),
-  requestCode: (phone: string) => post("/login/code", { phone }),
+  /** Signs in straight away when the server has login codes turned off for testing. */
+  requestCode: (phone: string) => post<{ signedIn: boolean }>("/login/code", { phone }),
   verifyCode: (phone: string, code: string) => post("/login/verify", { phone, code }),
   logOut: () => post("/logout"),
   declareAge: (birthDate: string) => post<Me>("/me/age", { birthDate, acceptTerms: true }),

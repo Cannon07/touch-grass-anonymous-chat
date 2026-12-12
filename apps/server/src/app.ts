@@ -19,6 +19,7 @@ const SESSION = "tg_session";
 export interface Options {
   sendCode: (phone: string, code: string) => void;
   devTools?: boolean;
+  skipLoginCode?: boolean;
 }
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -84,9 +85,12 @@ export async function buildApp(sql: Sql, options: Options) {
 
   app.post("/api/login/code", async (req, reply) => {
     const phone = accounts.normalisePhone(z.object({ phone: z.string().max(40) }).parse(req.body).phone);
+    if (!config.production && (options.skipLoginCode ?? config.skipLoginCode)) {
+      return signIn(reply, await accounts.signInWithPhone(sql, phone)).send({ signedIn: true });
+    }
     limitIp(req.ip);
     options.sendCode(phone, await accounts.requestCode(sql, phone));
-    return reply.code(204).send();
+    return { signedIn: false };
   });
   app.post("/api/login/verify", async (req, reply) => {
     const body = z.object({ phone: z.string().max(40), code: z.string().trim().max(12) }).parse(req.body);

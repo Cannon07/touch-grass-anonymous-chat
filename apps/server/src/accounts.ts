@@ -48,8 +48,13 @@ export async function verifyCode(sql: Sql, phone: string, code: string): Promise
   }
   // Expire rather than delete, so logging in doesn't reset the hourly limit.
   await sql`update identity.login_codes set expires_at = now() where phone_hmac = ${key}`;
+  return signInWithPhone(sql, phone);
+}
+
+/** Starts a session without any proof that the person owns the number. Check that first. */
+export async function signInWithPhone(sql: Sql, phone: string): Promise<string> {
   const [account] = await sql<{ id: string }[]>`
-    insert into identity.accounts (phone_hmac) values (${key})
+    insert into identity.accounts (phone_hmac) values (${hash("phone", phone)})
     on conflict (phone_hmac) do update set phone_hmac = excluded.phone_hmac returning id`;
   return createSession(sql, account!.id);
 }

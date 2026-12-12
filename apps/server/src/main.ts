@@ -15,6 +15,7 @@ const app = await buildApp(sql, {
 });
 await app.listen({ port: config.port, host: "127.0.0.1" });
 console.log(`Server ready on http://127.0.0.1:${config.port}${config.devTools ? " (developer tools on)" : ""}`);
+if (config.skipLoginCode) console.log("Login codes are off: any phone number signs straight in.");
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {

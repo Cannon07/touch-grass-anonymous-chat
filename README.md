@@ -15,7 +15,7 @@ These work locally:
   chats, reveals and name swaps.
 
 **Not ready for real users.** Reports are saved but nobody can review them yet, messages aren't
-deleted after 30 days yet, login codes are printed in the terminal instead of being texted, and
+deleted after 30 days yet, there is no SMS provider to send login codes, and
 names are "verified" by a button in Dev tools. Stage 3 covers safety.
 
 ## Run it
@@ -28,7 +28,10 @@ pnpm dev
 ```
 
 Open <http://localhost:5190>. Any phone number with a country code works, such as `+44 7700 900123`.
-The login code appears in the terminal, or under **Dev tools** in the app.
+
+Login codes are off in development, so entering a number signs you straight in. To test codes, run
+`SKIP_LOGIN_CODE=0 pnpm dev`. The code then appears in the terminal, or under **Dev tools** in the app.
+Codes can't be turned off in production.
 
 The nearby list stays empty until there are 20 other people around. To fill it, open **Dev tools**,
 pick a place, then add fake users. They accept requests and reply.
