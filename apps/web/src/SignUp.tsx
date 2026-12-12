@@ -23,8 +23,9 @@ export function SignIn({ onDone }: { onDone: () => void }) {
     const submit = (e: FormEvent) => {
       e.preventDefault();
       void run(async () => {
-        await api.requestCode(phone);
-        setSent(true);
+        const { signedIn } = await api.requestCode(phone);
+        if (signedIn) onDone();
+        else setSent(true);
       });
     };
     return (

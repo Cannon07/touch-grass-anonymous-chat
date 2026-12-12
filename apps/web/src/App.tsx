@@ -5,6 +5,7 @@ import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
 import { usePlace } from "./location.ts";
 import { Nearby } from "./Nearby.tsx";
+import { Search } from "./Search.tsx";
 import { Age, Refused, SignIn, Username } from "./SignUp.tsx";
 import { Toast } from "./ui.tsx";
 import { You } from "./You.tsx";
@@ -84,13 +85,15 @@ export function App() {
     if (me.stage === "username") return <Username candidate={me.candidate} onMe={setMe} />;
 
     const chat = chatId ? chats?.find((c) => c.id === chatId) : undefined;
-    const tabs = [["nearby", "Nearby"], ["chats", "Chats"], ["you", "You"]] as const;
+    const goToChat = (id: string) => { loadChats(); location.hash = `/chats/${id}`; };
+    const tabs = [["nearby", "Nearby"], ["search", "Search"], ["chats", "Chats"], ["you", "You"]] as const;
     return (
       <main className={chatId ? "app in-chat" : "app"}>
         <div className="side">
           {tab === "chats" ? <ChatList chats={chats} currentId={chatId} />
             : tab === "you" ? <You me={me} onMe={setMe} onLogOut={logOut} />
-            : <Nearby me={me} onMe={setMe} place={place} locate={locate} refresh={refresh} goToChat={(id) => { loadChats(); location.hash = `/chats/${id}`; }} />}
+            : tab === "search" ? <Search goToChat={goToChat} />
+            : <Nearby me={me} onMe={setMe} place={place} locate={locate} refresh={refresh} goToChat={goToChat} />}
           <nav aria-label="Main">
             {tabs.map(([key, label]) => (
               <a key={key} href={`#/${key}`} aria-current={tab === key ? "page" : undefined}>
@@ -100,7 +103,7 @@ export function App() {
           </nav>
         </div>
         <div className="detail">
-          {chat ? <ChatView key={chat.id} chat={chat} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
+          {chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
             : chatId && chats ? <div className="empty"><p>This chat is no longer available.</p><a className="second" href="#/chats">Back to chats</a></div>
             : <div className="empty placeholder"><p>Pick a chat to read it here.</p></div>}
         </div>
@@ -113,7 +116,9 @@ export function App() {
     <Toast value={showToast}>
       {screen()}
       <div className="toast" role="status">{toast && <span>{toast.text}</span>}</div>
-      {devTools && <Dev cell={place.state === "known" ? place.cell : null} pretend={pretend} signedIn={ready} onChanged={() => setRefresh((n) => n + 1)} />}
+      {devTools && <Dev cell={place.state === "known" ? place.cell : null} pretend={pretend} signedIn={ready}
+        pending={session.state === "in" && session.me.stage === "ready" && session.me.profile.state === "pending"}
+        onChanged={() => { setRefresh((n) => n + 1); loadMe(); }} />}
     </Toast>
   );
 }

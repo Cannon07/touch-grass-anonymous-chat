@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { getResolution, gridDisk, gridDistance, isValidCell } from "h3-js";
 import { GRID_RESOLUTION, type Nearby } from "@touch-grass/shared";
 import { currentAlias } from "./accounts.ts";
+import { blockedWith, hiddenFrom } from "./blocks.ts";
 import { rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
@@ -14,6 +15,8 @@ interface Candidate {
   name: string;
   status: string | null;
   cell: string;
+  /** Still listed despite a block, because hiding them would give away who they are. */
+  blocked: boolean;
 }
 
 async function setPresence(sql: Sql, accountId: string, aliasId: string, cell: string): Promise<string> {
@@ -28,19 +31,17 @@ async function setPresence(sql: Sql, accountId: string, aliasId: string, cell: s
   return kept;
 }
 
-async function findAround(db: Db, accountId: string, cell: string): Promise<{ ring: number; people: Candidate[] } | null> {
+export async function findAround(db: Db, accountId: string, cell: string): Promise<{ ring: number; people: Candidate[] } | null> {
   const around = await db<Candidate[]>`
     select al.id, al.account_id, al.name, p.cell,
-      case when p.status_expires_at > now() then p.status end as status
+      case when p.status_expires_at > now() then p.status end as status,
+      ${blockedWith(db, accountId)} as blocked
     from nearby.presence p join identity.aliases al on al.id = p.alias_id
     where p.cell = any(${gridDisk(cell, rules.maxRings)})
       and p.last_active > now() - make_interval(mins => ${rules.activeMinutes})
       and al.retired_at is null and al.visible_from <= now()
       and al.account_id <> ${accountId}
-      and not exists (
-        select 1 from identity.blocks b
-        where (b.blocker_id = ${accountId} and b.blocked_id = al.account_id)
-           or (b.blocked_id = ${accountId} and b.blocker_id = al.account_id))`;
+      and not ${hiddenFrom(db, accountId)}`;
   const withRing = around.map((person) => ({ person, ring: gridDistance(cell, person.cell) }));
   for (let ring = 1; ring <= rules.maxRings; ring++) {
     const people = withRing.filter((p) => p.ring <= ring);

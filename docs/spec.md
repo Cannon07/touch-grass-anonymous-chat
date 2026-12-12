@@ -72,8 +72,11 @@ is needed to handle abuse and valid legal requests. The app says so plainly.
 - Results never show or hint at someone's nearby username.
 - Each search chat uses a fresh, one-off name for the sender.
 - Distance is a second opt-in, also off by default. It shows only "Nearby", "In your area" or
-  "Far away", and is hidden when few people are around.
-- Searches and search requests have low daily limits. Requests arrive in a separate inbox.
+  "Far away", and is hidden when few people are around either person, or they aren't active.
+- Distance is compared on a grid of cells about 6 km across, much coarser than the nearby list, so
+  moving around to find where a band changes gives very little.
+- Search needs at least three letters and shows at most 10 people.
+- At most 30 searches and 5 search requests a day *(tunable)*. Requests arrive in a separate inbox.
 
 ### Reveals
 
@@ -86,8 +89,12 @@ is needed to handle abuse and valid legal requests. The app says so plainly.
 ### Blocking and reporting
 
 - Report and block are available in every chat, profile and status.
-- A block applies to the person, in both directions, across the list, search and chat, including
-  future usernames. Neither person is told about other usernames it affects.
+- A block applies to the person, in both directions. It always stops messages, whichever names the two
+  people use. The sender sees their message as sent, and it never arrives.
+- It hides only the name it was made through and any names created later. If the person has another
+  name already, that one stays visible but goes quiet. Otherwise anyone could unmask a person by
+  blocking their username and seeing which real name disappears from search, or the reverse.
+- If someone has revealed themselves to you, a block hides both of their names.
 - Threats, sexual content involving minors and stalking suspend the account immediately, pending
   human review.
 - Everything else escalates: warning, 7-day suspension, permanent ban. One appeal is allowed.
@@ -135,8 +142,10 @@ native apps and payments.
 ## Known limits
 
 - The other person can always screenshot a chat or a reveal.
-- Someone watching the list closely when they block a person could notice another username vanish at
-  the same moment, and guess that the two belong together.
+- Someone who keeps searching a name that shares its distance, while watching the nearby list, could
+  slowly narrow down which username it belongs to. The search limit and coarse bands slow this down.
+  Leaving distance off prevents it.
+- Photos aren't checked against the verified name yet. The identity provider should do this.
 - A faked location lets someone view the list somewhere they are not. The 1 km grid, the 20-person
   minimum and the limit on location changes reduce what they can learn.
 

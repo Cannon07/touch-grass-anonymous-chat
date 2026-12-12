@@ -63,7 +63,8 @@ export function Safety({ target, doing, onClose, onBlocked }: {
   if (doing === "block") {
     return (
       <Dialog title={`Block ${target.name}?`} onClose={onClose}>
-        <p>You won't see each other nearby or get each other's messages, even if one of you changes username. They won't be told.</p>
+        <p>You won't get each other's messages, and you won't see each other under {target.kind === "people" ? "this name" : "these names or any new ones"}. They won't be told.</p>
+        <p>If they also use another name here, it may still show up, but nothing you send each other will arrive. We don't tell you which name, because that would reveal who they are.</p>
         <p>You can't undo this yet.</p>
         <Problem text={error} />
         <button className="main" disabled={busy} onClick={() => run(async () => {
@@ -105,7 +106,7 @@ export function Safety({ target, doing, onClose, onBlocked }: {
           <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} />
           Block them too
         </label>
-        <p className="hint">{target.kind === "chats" ? "We keep a copy of the recent messages so we can review them." : "We keep a copy of their username and status so we can review them."} They won't be told who reported them.</p>
+        <p className="hint">{target.kind === "chats" ? "We keep a copy of the recent messages so we can review them." : "We keep a note of who they are so we can review it."} They won't be told who reported them.</p>
         <Problem text={error} />
         <button className="main" disabled={busy || !reason}>Send report</button>
       </form>

@@ -1,12 +1,15 @@
 import type { Chat, Message, ReportReason } from "@touch-grass/shared";
-import { currentAlias } from "./accounts.ts";
+import { createOneOffAlias, currentAlias, hash } from "./accounts.ts";
+import { block, blockedWith, namesKnownWith } from "./blocks.ts";
 import { rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
 import type { Hub } from "./hub.ts";
 import { withinLimit } from "./limits.ts";
 import { requireNearby } from "./nearby.ts";
+import { realPerson } from "./profiles.ts";
 import { screen } from "./screen.ts";
+import { requireFound } from "./search.ts";
 
 interface Side {
   state: "requested" | "ignored" | "accepted";
@@ -16,13 +19,26 @@ interface Side {
   their_account: string;
   /** Either person has blocked the other, possibly through a different username. */
   blocked: boolean;
+  kind: "nearby" | "search";
+  my_kind: "nearby" | "search" | "profile";
+  their_kind: "nearby" | "search" | "profile";
+  my_reveal: "none" | "shown" | "withheld";
+  their_reveal: "none" | "shown" | "withheld";
+  my_offer: Offer;
+  their_offer: Offer;
 }
+
+type Offer = "none" | "open" | "withheld" | "closed";
+
+/** Where a person was found, for blocking and reporting them outside a chat. */
+export type Where = "nearby" | "people";
 
 /** Called after something reaches a person, so the fake users can answer. */
 export type Delivered = (chatId: string, toAccount: string) => void;
 
 export class Chats {
   onDelivered: Delivered = () => {};
+  onOffered: Delivered = () => {};
   #sql: Sql;
   #hub: Hub;
 
@@ -34,17 +50,16 @@ export class Chats {
   /** The caller's view of a chat. Chats they aren't in, or have blocked, don't exist as far as they can tell. */
   async #side(db: Db, chatId: string, accountId: string, lock = false): Promise<Side> {
     const [side] = await db<Side[]>`
-      select c.state, mine.alias_id as my_alias, mine.is_sender as i_wrote_first,
-        theirs.alias_id as their_alias, them.account_id as their_account,
-        exists (
-          select 1 from identity.blocks b
-          where (b.blocker_id = ${accountId} and b.blocked_id = them.account_id)
-             or (b.blocked_id = ${accountId} and b.blocker_id = them.account_id)) as blocked
+      select c.state, c.kind, mine.alias_id as my_alias, mine.is_sender as i_wrote_first,
+        theirs.alias_id as their_alias, al.account_id as their_account,
+        me.kind as my_kind, al.kind as their_kind,
+        mine.reveal as my_reveal, theirs.reveal as their_reveal, mine.offer as my_offer, theirs.offer as their_offer,
+        ${blockedWith(db, accountId)} as blocked
       from chat.chats c
       join chat.members mine on mine.chat_id = c.id and not mine.hidden
       join identity.aliases me on me.id = mine.alias_id and me.account_id = ${accountId}
       join chat.members theirs on theirs.chat_id = c.id and theirs.alias_id <> mine.alias_id
-      join identity.aliases them on them.id = theirs.alias_id
+      join identity.aliases al on al.id = theirs.alias_id
       where c.id = ${chatId} ${lock ? db`for update of c` : db``}`;
     if (!side) throw new UserError(404, "no_chat", "This chat is no longer available.");
     return side;
@@ -52,9 +67,16 @@ export class Chats {
 
   async list(accountId: string): Promise<Chat[]> {
     const rows = await this.#sql<
-      { id: string; state: Side["state"]; first: boolean; name: string; you_are: string; body: string; at: Date; unread: number }[]
+      {
+        id: string; kind: Chat["kind"]; state: Side["state"]; first: boolean; username: string | null; you_are: string | null;
+        my_name: string | null; i_am_profile: boolean; my_reveal: string; my_offer: Offer; their_offer: Offer;
+        known: boolean; real_name: string; about: string; photo: Buffer | null; body: string; at: Date; unread: number;
+      }[]
     >`
-      select c.id, c.state, mine.is_sender as first, theirs.display_name as name, mine.display_name as you_are,
+      select c.id, c.kind, c.state, mine.is_sender as first, theirs.display_name as username, mine.display_name as you_are,
+        mine.reveal as my_reveal, mine.offer as my_offer, theirs.offer as their_offer,
+        me.kind = 'profile' as i_am_profile, my_profile.real_name as my_name,
+        known.yes as known, pr.real_name, pr.about, pr.photo,
         last.body, last.created_at as at,
         (select count(*)::int from chat.messages m
           where m.chat_id = c.id and m.seq > mine.last_read_seq and m.alias_id <> mine.alias_id and not m.withheld) as unread
@@ -62,21 +84,35 @@ export class Chats {
       join chat.members mine on mine.alias_id = me.id and not mine.hidden
       join chat.chats c on c.id = mine.chat_id
       join chat.members theirs on theirs.chat_id = c.id and theirs.alias_id <> mine.alias_id
+      join identity.aliases them on them.id = theirs.alias_id
+      cross join lateral (select them.kind = 'profile' or theirs.reveal = 'shown' as yes) known
+      -- Joined only when the caller may know the name, so it can't slip out further down.
+      left join identity.profiles pr on pr.account_id = them.account_id and known.yes
+      left join identity.profiles my_profile on my_profile.account_id = ${accountId}
       join lateral (
         select body, created_at from chat.messages m
         where m.chat_id = c.id and (m.alias_id = mine.alias_id or not m.withheld)
         order by seq desc limit 1) last on true
       where me.account_id = ${accountId} and not (c.state = 'ignored' and not mine.is_sender)
       order by last.created_at desc`;
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      youAre: r.you_are,
-      state: r.state === "accepted" ? "open" : r.first ? "sent" : "request",
-      lastText: r.body,
-      lastAt: r.at.toISOString(),
-      unread: r.unread,
-    }));
+    return rows.map((r) => {
+      const youAreKnown = r.i_am_profile || r.my_reveal !== "none";
+      const offer = r.my_offer === "open" || r.my_offer === "withheld" ? "mine" : r.their_offer === "open" ? "theirs" : null;
+      return {
+        id: r.id,
+        kind: r.kind,
+        username: r.username,
+        person: r.known ? realPerson(r) : null,
+        youAre: (r.i_am_profile ? r.my_name : r.you_are)!,
+        youAreKnown,
+        offer,
+        canOffer: r.kind === "nearby" && r.state === "accepted" && r.my_offer === "none" && !offer && !youAreKnown && !r.known,
+        state: r.state === "accepted" ? "open" : r.first ? "sent" : "request",
+        lastText: r.body,
+        lastAt: r.at.toISOString(),
+        unread: r.unread,
+      };
+    });
   }
 
   async messages(accountId: string, chatId: string): Promise<Message[]> {
@@ -105,34 +141,73 @@ export class Chats {
     return { id: row!.id, mine: true, text, at: row!.created_at.toISOString() };
   }
 
-  /** Sends the one opening message. If these two usernames already have a chat, returns that instead. */
-  async open(accountId: string, toAliasId: string, text: string): Promise<{ chatId: string; sent: boolean }> {
-    screen(text);
-    const result = await this.#sql.begin(async (tx) => {
+  /** Sends the one opening message to someone nearby. If you already have a chat, returns that instead. */
+  open(accountId: string, toAliasId: string, text: string): Promise<{ chatId: string; sent: boolean }> {
+    return this.#open(accountId, text, async (tx) => {
       const me = await currentAlias(tx, accountId);
       const them = await requireNearby(tx, accountId, toAliasId);
       const pair = [me.id, them.id].sort().join(":");
-      const [created] = await tx<{ id: string }[]>`
-        insert into chat.chats (pair_key) values (${pair}) on conflict (pair_key) do nothing returning id`;
-      if (!created) {
-        // Writing to someone whose request you ignored brings the request back.
-        await tx`update chat.chats set state = 'requested' where pair_key = ${pair} and state = 'ignored'
-          and exists (select 1 from chat.members where chat_id = chats.id and alias_id = ${me.id} and not is_sender)`;
-        const [existing] = await tx<{ id: string }[]>`select id from chat.chats where pair_key = ${pair}`;
-        return { chatId: existing!.id, sent: false, to: them.account_id };
-      }
-      if (!(await withinLimit(tx, accountId, "opening", rules.openingsPerDay, 24))) {
-        throw new UserError(429, "too_many_openings", "You've started as many new chats as you can today. Try again tomorrow.");
-      }
-      await tx`insert into chat.members (chat_id, alias_id, display_name, is_sender) values
-        (${created.id}, ${me.id}, ${me.name}, true), (${created.id}, ${them.id}, ${them.name}, false)`;
-      await this.#append(tx, created.id, me.id, text, false);
-      return { chatId: created.id, sent: true, to: them.account_id };
+      return {
+        kind: "nearby", toAccount: them.account_id, blocked: them.blocked,
+        // After a block each side gets its own copy, so that neither can stumble on the other's.
+        keys: [pair, `${pair}:${me.id}`],
+        limit: rules.openingsPerDay,
+        sender: async () => me, recipient: them,
+      };
     });
-    if (result.sent) {
-      this.#hub.send(accountId, { type: "chats" });
-      this.#deliver(result.chatId, result.to, { type: "chats" });
-    }
+  }
+
+  /** The same, for someone found by real name. They see a one-off username and nothing else. */
+  openFromSearch(accountId: string, toId: string, text: string): Promise<{ chatId: string; sent: boolean }> {
+    return this.#open(accountId, text, async (tx) => {
+      const them = await requireFound(tx, accountId, toId);
+      // Hashed, because the chat schema must not hold account IDs.
+      const key = `search:${hash("pair", `${accountId}:${toId}`).toString("base64url")}`;
+      return {
+        kind: "search", toAccount: them.account_id, blocked: them.blocked,
+        keys: [key, key],
+        limit: rules.searchRequestsPerDay,
+        sender: () => createOneOffAlias(tx, accountId), recipient: { id: them.id, name: null },
+      };
+    });
+  }
+
+  async #open(
+    accountId: string, text: string,
+    find: (tx: Db) => Promise<{
+      kind: Chat["kind"]; toAccount: string; blocked: boolean; keys: [normal: string, blocked: string]; limit: number;
+      sender: () => Promise<{ id: string; name: string }>; recipient: { id: string; name: string | null };
+    }>,
+  ): Promise<{ chatId: string; sent: boolean }> {
+    screen(text);
+    const result = await this.#sql.begin(async (tx) => {
+      const { kind, toAccount, blocked, keys, limit, sender, recipient } = await find(tx);
+      const existing = async () => {
+        // Writing to someone whose request you ignored brings the request back.
+        await tx`update chat.chats c set state = 'requested' where pair_key = ${keys[0]} and state = 'ignored'
+          and exists (select 1 from chat.members m join identity.aliases al on al.id = m.alias_id
+            where m.chat_id = c.id and al.account_id = ${accountId} and not m.is_sender)`;
+        const [chat] = await tx<{ id: string }[]>`select id from chat.chats where pair_key = any(${keys}) order by created_at limit 1`;
+        return chat && { chatId: chat.id, sent: false, deliver: false, toAccount };
+      };
+      const before = await existing();
+      if (before) return before;
+      const [created] = await tx<{ id: string }[]>`
+        insert into chat.chats (pair_key, kind) values (${keys[blocked ? 1 : 0]}, ${kind}) on conflict (pair_key) do nothing returning id`;
+      if (!created) return (await existing())!;
+      if (!(await withinLimit(tx, accountId, `opening:${kind}`, limit, 24))) {
+        throw new UserError(429, "too_many_openings", kind === "search"
+          ? "You've written to as many people from search as you can today. Try again tomorrow."
+          : "You've started as many new chats as you can today. Try again tomorrow.");
+      }
+      const me = await sender();
+      await tx`insert into chat.members (chat_id, alias_id, display_name, is_sender, hidden) values
+        (${created.id}, ${me.id}, ${me.name}, true, false), (${created.id}, ${recipient.id}, ${recipient.name}, false, ${blocked})`;
+      await this.#append(tx, created.id, me.id, text, blocked);
+      return { chatId: created.id, sent: true, deliver: !blocked, toAccount };
+    });
+    if (result.sent) this.#hub.send(accountId, { type: "chats" });
+    if (result.deliver) this.#deliver(result.chatId, result.toAccount, { type: "chats" });
     return { chatId: result.chatId, sent: result.sent };
   }
 
@@ -181,30 +256,104 @@ export class Chats {
     this.#hub.send(side.their_account, { type: "removed", chatId });
   }
 
-  async #block(tx: Db, accountId: string, theirAccount: string): Promise<void> {
-    await tx`insert into identity.blocks (blocker_id, blocked_id) values (${accountId}, ${theirAccount}) on conflict do nothing`;
+  /**
+   * Shows the other person who you are, in this chat only. It can't be undone. If they offered to
+   * swap names, this takes them up on it.
+   */
+  async reveal(accountId: string, chatId: string): Promise<void> {
+    await this.#change(accountId, chatId, async (tx, side) => {
+      await this.#requireOpenAndVerified(tx, accountId, side);
+      if (this.#known(side)) return;
+      await this.#setMember(tx, chatId, side.my_alias, { reveal: side.blocked ? "withheld" : "shown", offer: side.my_offer === "none" ? "none" : "closed" });
+      if (side.their_offer === "open" && !side.blocked) await this.#setMember(tx, chatId, side.their_alias, { reveal: "shown", offer: "closed" });
+    });
   }
 
-  /**
-   * Blocks the person behind a chat and hides this chat. Other chats with the same person stay
-   * listed but go quiet: removing them would reveal that those usernames belong together.
-   */
+  /** Accepts an offer to swap. Fails if the offer has gone, instead of quietly becoming a one-way reveal. */
+  async swap(accountId: string, chatId: string): Promise<void> {
+    await this.#change(accountId, chatId, async (tx, side) => {
+      await this.#requireOpenAndVerified(tx, accountId, side);
+      if (side.their_offer !== "open" || side.blocked) throw new UserError(409, "no_offer", "This offer is no longer open.");
+      await this.#setMember(tx, chatId, side.my_alias, { reveal: "shown", offer: side.my_offer === "none" ? "none" : "closed" });
+      await this.#setMember(tx, chatId, side.their_alias, { reveal: "shown", offer: "closed" });
+    });
+  }
+
+  /** Offers to swap names. Neither shows until the other person accepts. */
+  async offer(accountId: string, chatId: string): Promise<void> {
+    const side = await this.#change(accountId, chatId, async (tx, side) => {
+      await this.#requireOpenAndVerified(tx, accountId, side);
+      if (side.my_offer !== "none") throw new UserError(409, "offered", "You can only offer once in each chat.");
+      if (side.kind === "search" || this.#known(side) || side.their_reveal === "shown") {
+        throw new UserError(409, "known", "One of you is already known here, so there's nothing to swap.");
+      }
+      if (side.their_offer === "open") throw new UserError(409, "their_offer", "They've already offered to swap. You can accept that.");
+      await this.#setMember(tx, chatId, side.my_alias, { reveal: side.my_reveal, offer: side.blocked ? "withheld" : "open" });
+    });
+    if (!side.blocked) this.onOffered(chatId, side.their_account);
+  }
+
+  async withdrawOffer(accountId: string, chatId: string): Promise<void> {
+    await this.#change(accountId, chatId, async (tx, side) => {
+      if (side.my_offer === "open" || side.my_offer === "withheld") {
+        await this.#setMember(tx, chatId, side.my_alias, { reveal: side.my_reveal, offer: "closed" });
+      }
+    });
+  }
+
+  #known = (side: Side) => side.my_kind === "profile" || side.my_reveal !== "none";
+
+  async #requireOpenAndVerified(tx: Db, accountId: string, side: Side): Promise<void> {
+    if (side.state !== "accepted") throw new UserError(409, "waiting", "You can do this once the chat has been accepted.");
+    const [verified] = await tx`select 1 from identity.profiles where account_id = ${accountId} and state = 'verified'`;
+    if (!verified) throw new UserError(403, "not_verified", "Verify your name first. You can do that under You.");
+  }
+
+  async #setMember(tx: Db, chatId: string, aliasId: string, to: { reveal: Side["my_reveal"]; offer: Offer }): Promise<void> {
+    await tx`update chat.members set reveal = ${to.reveal}, offer = ${to.offer} where chat_id = ${chatId} and alias_id = ${aliasId}`;
+  }
+
+  /** Makes a change both people should see, unless there's a block between them. */
+  async #change(accountId: string, chatId: string, change: (tx: Db, side: Side) => Promise<void>): Promise<Side> {
+    const side = await this.#sql.begin(async (tx) => {
+      const side = await this.#side(tx, chatId, accountId, true);
+      await change(tx, side);
+      return side;
+    });
+    this.#hub.send(accountId, { type: "chats" });
+    if (!side.blocked) this.#hub.send(side.their_account, { type: "chats" });
+    return side;
+  }
+
+  async #block(tx: Db, accountId: string, theirAccount: string, theirName: string, myName: string | null): Promise<void> {
+    await block(tx, accountId, theirAccount, [
+      ...await namesKnownWith(tx, theirAccount, accountId, theirName),
+      ...(myName ? await namesKnownWith(tx, accountId, theirAccount, myName) : []),
+    ]);
+  }
+
+  /** Blocks the person behind a chat and hides this chat. Their other chats go quiet: see blocks.ts. */
   async blockFromChat(accountId: string, chatId: string): Promise<void> {
     await this.#sql.begin(async (tx) => {
       const side = await this.#side(tx, chatId, accountId);
-      await this.#block(tx, accountId, side.their_account);
+      await this.#block(tx, accountId, side.their_account, side.their_alias, side.my_alias);
       await tx`update chat.members set hidden = true where chat_id = ${chatId} and alias_id = ${side.my_alias}`;
     });
     this.#hub.send(accountId, { type: "removed", chatId });
   }
 
-  async blockFromList(accountId: string, aliasId: string): Promise<void> {
-    const person = await requireNearby(this.#sql, accountId, aliasId);
-    const me = await currentAlias(this.#sql, accountId);
+  #find = (db: Db, accountId: string, where: Where, id: string): Promise<{ id: string; account_id: string }> =>
+    where === "nearby" ? requireNearby(db, accountId, id) : requireFound(db, accountId, id);
+
+  /** Blocks someone from the nearby list or from search results, and hides chats under that name. */
+  async blockFound(accountId: string, where: Where, id: string): Promise<void> {
     await this.#sql.begin(async (tx) => {
-      await this.#block(tx, accountId, person.account_id);
-      await tx`update chat.members set hidden = true
-        where alias_id = ${me.id} and chat_id in (select chat_id from chat.members where alias_id = ${aliasId})`;
+      const person = await this.#find(tx, accountId, where, id);
+      await this.#block(tx, accountId, person.account_id, id, where === "nearby" ? (await currentAlias(tx, accountId)).id : null);
+      await tx`
+        update chat.members mine set hidden = true from identity.aliases al, chat.members theirs
+        where al.id = mine.alias_id and al.account_id = ${accountId}
+          and theirs.chat_id = mine.chat_id and theirs.alias_id = ${id}`;
     });
     this.#hub.send(accountId, { type: "chats" });
   }
@@ -218,12 +367,14 @@ export class Chats {
       values (${chatId}, ${side.my_alias}, ${side.their_alias}, ${reason}, ${note}, ${this.#sql.json(evidence)})`;
   }
 
-  async reportFromList(accountId: string, aliasId: string, reason: ReportReason, note: string): Promise<void> {
-    const person = await requireNearby(this.#sql, accountId, aliasId);
+  async reportFound(accountId: string, where: Where, id: string, reason: ReportReason, note: string): Promise<void> {
     const me = await currentAlias(this.#sql, accountId);
-    const evidence = [{ from: "reported", username: person.name, status: person.status }];
+    // For someone found by name, the report points at their profile and leaves the name out of this schema.
+    const evidence = where === "nearby"
+      ? await requireNearby(this.#sql, accountId, id).then((p) => [{ from: "reported", username: p.name, status: p.status }])
+      : await requireFound(this.#sql, accountId, id).then((p) => [{ from: "reported", profile: true, about: p.about }]);
     await this.#sql`
       insert into chat.reports (reporter_alias_id, reported_alias_id, reason, note, evidence)
-      values (${me.id}, ${aliasId}, ${reason}, ${note}, ${this.#sql.json(evidence)})`;
+      values (${me.id}, ${id}, ${reason}, ${note}, ${this.#sql.json(evidence)})`;
   }
 }

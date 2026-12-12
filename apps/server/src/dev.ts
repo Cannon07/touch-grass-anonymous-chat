@@ -7,6 +7,7 @@ import type { Chats } from "./chats.ts";
 import { config } from "./config.ts";
 import type { Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
+import { finishVerification, requestVerification, updateProfile } from "./profiles.ts";
 
 // Fake users for trying the app alone. Never registered in production.
 
@@ -20,6 +21,11 @@ const statuses = [
   "Is the farmers' market still on?",
   "Need a pub quiz team tonight",
 ];
+const people = [
+  ["Priya Sharma", "Runs the Thursday life drawing class"], ["Priya Nair", "Plays bass in Low Tide"], ["Tom Okafor", "Bakes at Crumb on Elm Street"],
+  ["Marta Kowalska", "Teaches cello"], ["José Álvarez", "Always has a dog with him"], ["Wen Li", "Allotment 14"],
+  ["Aoife Byrne", "Goalkeeper, Sunday league"], ["Samuel Adeyemi", "Night shift at the library"], ["Hana Suzuki", "Cycles everywhere"], ["Daniel Osei", "Runs the quiz at the Crown"],
+] as const;
 const openings = ["Hey, is it always this quiet round here?", "Hi! Do you know anywhere good for lunch?", "Are you at the concert too?"];
 const replies = ["Ha, same here.", "Good question. What do you think?", "I was just about to say that.", "Tell me more.", "Not sure, I only just got here."];
 const pick = <T>(items: T[]): T => items[randomInt(items.length)]!;
@@ -54,12 +60,24 @@ export function registerDevTools(app: FastifyInstance, sql: Sql, chats: Chats, w
       // Dated ahead, so they count as active all day.
       await sql`insert into nearby.presence (alias_id, cell, last_active, status, status_expires_at)
         values (${alias.id}, ${pick(cells)}, now() + interval '1 day', ${status}, now() + interval '1 day')`;
+      // The first few can be found by name. The rest are verified too, so they can swap names.
+      const [name, about] = people[i % people.length]!;
+      await requestVerification(sql, account!.id, name);
+      await finishVerification(sql, account!.id, true);
+      await updateProfile(sql, account!.id, { about, searchable: i < people.length, showDistance: i % 2 === 0 });
     }
     return reply.code(204).send();
   });
 
+  app.post("/api/dev/verify", async (req, reply) => {
+    await finishVerification(sql, await who(req), z.object({ approve: z.boolean() }).parse(req.body).approve);
+    return reply.code(204).send();
+  });
+
   app.post("/api/dev/request", async (req, reply) => {
-    const me = await currentAlias(sql, await who(req));
+    const account = await who(req);
+    const { from } = z.object({ from: z.enum(["nearby", "search"]) }).parse(req.body);
+    const me = await currentAlias(sql, account);
     const [fake] = await sql<{ id: string }[]>`
       select a.id from identity.accounts a join identity.aliases al on al.account_id = a.id
       where a.is_fake and not exists (
@@ -67,7 +85,12 @@ export function registerDevTools(app: FastifyInstance, sql: Sql, chats: Chats, w
         where x.alias_id = al.id and y.alias_id = ${me.id})
       order by random() limit 1`;
     if (!fake) throw new UserError(409, "no_fakes", "Add some fake users first.");
-    await chats.open(fake.id, me.id, pick(openings));
+    if (from === "nearby") await chats.open(fake.id, me.id, pick(openings));
+    else {
+      const [profile] = await sql<{ id: string }[]>`select id from identity.aliases where account_id = ${account} and kind = 'profile'`;
+      if (!profile) throw new UserError(409, "not_searchable", "Let people find you by name first.");
+      await chats.openFromSearch(fake.id, profile.id, pick(openings));
+    }
     return reply.code(204).send();
   });
 
@@ -85,6 +108,16 @@ export function registerDevTools(app: FastifyInstance, sql: Sql, chats: Chats, w
   }
   chats.onDelivered = (chatId, account) => {
     respond(chatId, account).catch((error) => {
+      if (!(error instanceof UserError)) console.error(error);
+    });
+  };
+  chats.onOffered = (chatId, account) => {
+    (async () => {
+      const [fake] = await sql`select 1 from identity.accounts where id = ${account} and is_fake`;
+      if (!fake) return;
+      await pause();
+      await chats.swap(account, chatId);
+    })().catch((error) => {
       if (!(error instanceof UserError)) console.error(error);
     });
   };

@@ -1,4 +1,4 @@
-import type { ApiError, Chat, Me, Message, Nearby, ReportReason, ServerEvent } from "@touch-grass/shared";
+import type { ApiError, Chat, Me, Message, Nearby, ReportReason, SearchResults, ServerEvent } from "@touch-grass/shared";
 
 /** A failure with a message that can be shown as it is. */
 export class Failure extends Error {
@@ -26,12 +26,13 @@ async function call<T>(method: string, path: string, body?: object): Promise<T> 
 
 const post = <T = void>(path: string, body?: object) => call<T>("POST", path, body);
 
-/** A person in the nearby list, or the person behind a chat. */
-export type Target = { kind: "nearby"; id: string; name: string } | { kind: "chats"; id: string; name: string };
+/** Someone in the nearby list, someone found by real name, or the person behind a chat. */
+export type Target = { kind: "nearby" | "people" | "chats"; id: string; name: string };
 
 export const api = {
   me: () => call<Me>("GET", "/me"),
-  requestCode: (phone: string) => post("/login/code", { phone }),
+  /** Signs in straight away when the server has login codes turned off for testing. */
+  requestCode: (phone: string) => post<{ signedIn: boolean }>("/login/code", { phone }),
   verifyCode: (phone: string, code: string) => post("/login/verify", { phone, code }),
   logOut: () => post("/logout"),
   declareAge: (birthDate: string) => post<Me>("/me/age", { birthDate, acceptTerms: true }),
@@ -39,7 +40,13 @@ export const api = {
   takeUsername: () => post<Me>("/me/username"),
   setStatus: (text: string) => call<Me>("PUT", "/me/status", { text }),
   nearby: (cell: string) => post<Nearby>("/nearby", { cell }),
-  open: (id: string, text: string) => post<{ chatId: string; sent: boolean }>(`/nearby/${id}/chat`, { text }),
+  verify: (name: string) => post<Me>("/me/verify", { name }),
+  updateProfile: (profile: { about: string; searchable: boolean; showDistance: boolean }) => call<Me>("PUT", "/me/profile", profile),
+  setPhoto: (jpeg: string | null) => call<Me>("PUT", "/me/photo", { jpeg }),
+  search: (name: string) => post<SearchResults>("/search", { name }),
+  open: (t: Target, text: string) => post<{ chatId: string; sent: boolean }>(`/${t.kind}/${t.id}/chat`, { text }),
+  chat: (id: string, step: "reveal" | "swap" | "offer") => post(`/chats/${id}/${step}`),
+  withdrawOffer: (id: string) => call<void>("DELETE", `/chats/${id}/offer`),
   chats: () => call<Chat[]>("GET", "/chats"),
   messages: (id: string) => call<Message[]>("GET", `/chats/${id}/messages`),
   send: (id: string, text: string) => post<Message>(`/chats/${id}/messages`, { text }),
@@ -51,7 +58,8 @@ export const api = {
   dev: {
     code: () => call<{ code: string | null }>("GET", "/dev/code"),
     people: (cell: string, count: number) => post("/dev/people", { cell, count }),
-    request: () => post("/dev/request"),
+    request: (from: "nearby" | "search") => post("/dev/request", { from }),
+    verify: (approve: boolean) => post("/dev/verify", { approve }),
   },
 };
 

@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { OPENING_MAX, STATUS_MAX, type Me, type Nearby as NearbyList, type NearbyPerson } from "@touch-grass/shared";
+import { useEffect, useState } from "react";
+import { STATUS_MAX, type Me, type Nearby as NearbyList, type NearbyPerson } from "@touch-grass/shared";
 import { api, explain } from "./api.ts";
 import { Grass, Meadow } from "./Grass.tsx";
 import type { Place } from "./location.ts";
-import { Dialog, Problem, Safety, useAction, useToast } from "./ui.tsx";
+import { Problem, useAction } from "./ui.tsx";
+import { Write } from "./Write.tsx";
 
 type Ready = Extract<Me, { stage: "ready" }>;
 
@@ -40,54 +41,6 @@ function Status({ me, onMe }: { me: Ready; onMe: (me: Me) => void }) {
         <button className="main small" disabled={busy}>Save</button>
       </div>
     </form>
-  );
-}
-
-function Person({ person, onClose, onChanged, goToChat }: {
-  person: NearbyPerson; onClose: () => void; onChanged: () => void; goToChat: (id: string) => void;
-}) {
-  const toast = useToast();
-  const [text, setText] = useState("");
-  const [doing, setDoing] = useState<"report" | "block" | null>(null);
-  const { busy, error, run } = useAction();
-  if (doing) {
-    return <Safety target={{ kind: "nearby", id: person.id, name: person.name }} doing={doing} onClose={() => setDoing(null)}
-      onBlocked={() => { onClose(); onChanged(); }} />;
-  }
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      const { chatId, sent } = await api.open(person.id, text);
-      onClose();
-      onChanged();
-      if (sent) toast(`Sent to ${person.name}`);
-      else goToChat(chatId);
-    });
-  };
-  return (
-    <Dialog title={person.name} onClose={onClose}>
-      <div className="person">
-        <Grass name={person.name} size={72} />
-        {person.status && <p>{person.status}</p>}
-      </div>
-      {person.chatId ? (
-        <button className="main" onClick={() => goToChat(person.chatId!)}>Open your chat</button>
-      ) : (
-        <form onSubmit={submit}>
-          <label className="field">
-            Your first message
-            <textarea autoFocus rows={3} maxLength={OPENING_MAX} required value={text} onChange={(e) => setText(e.target.value)} />
-          </label>
-          <p className="hint">You get one message. You can write more if they accept.</p>
-          <Problem text={error} />
-          <button className="main" disabled={busy || !text.trim()}>Send</button>
-        </form>
-      )}
-      <div className="row safety">
-        <button className="quiet" onClick={() => setDoing("report")}>Report</button>
-        <button className="quiet" onClick={() => setDoing("block")}>Block</button>
-      </div>
-    </Dialog>
   );
 }
 
@@ -170,7 +123,12 @@ export function Nearby({ me, onMe, place, locate, refresh, goToChat }: {
           ))}
         </ul>
       )}
-      {chosen && <Person person={chosen} onClose={() => setChosen(null)} onChanged={() => setAgain((n) => n + 1)} goToChat={goToChat} />}
+      {chosen && (
+        <Write target={{ kind: "nearby", id: chosen.id, name: chosen.name }} chatId={chosen.chatId}
+          about={<div className="person"><Grass name={chosen.name} size={72} />{chosen.status && <p>{chosen.status}</p>}</div>}
+          hint="You get one message. You can write more if they accept."
+          onClose={() => setChosen(null)} onSent={() => setAgain((n) => n + 1)} onBlocked={() => setAgain((n) => n + 1)} goToChat={goToChat} />
+      )}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
-import { MESSAGE_MAX, OPENING_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
+import { ABOUT_MAX, MESSAGE_MAX, OPENING_MAX, PHOTO_MAX_BYTES, REAL_NAME_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
 import * as accounts from "./accounts.ts";
 import { Chats } from "./chats.ts";
 import { config, rules } from "./config.ts";
@@ -11,12 +11,15 @@ import { registerDevTools } from "./dev.ts";
 import { UserError } from "./errors.ts";
 import { Hub } from "./hub.ts";
 import { getNearby, setStatus } from "./nearby.ts";
+import { requestVerification, setPhoto, updateProfile } from "./profiles.ts";
+import { search } from "./search.ts";
 
 const SESSION = "tg_session";
 
 export interface Options {
   sendCode: (phone: string, code: string) => void;
   devTools?: boolean;
+  skipLoginCode?: boolean;
 }
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -82,9 +85,12 @@ export async function buildApp(sql: Sql, options: Options) {
 
   app.post("/api/login/code", async (req, reply) => {
     const phone = accounts.normalisePhone(z.object({ phone: z.string().max(40) }).parse(req.body).phone);
+    if (!config.production && (options.skipLoginCode ?? config.skipLoginCode)) {
+      return signIn(reply, await accounts.signInWithPhone(sql, phone)).send({ signedIn: true });
+    }
     limitIp(req.ip);
     options.sendCode(phone, await accounts.requestCode(sql, phone));
-    return reply.code(204).send();
+    return { signedIn: false };
   });
   app.post("/api/login/verify", async (req, reply) => {
     const body = z.object({ phone: z.string().max(40), code: z.string().trim().max(12) }).parse(req.body);
@@ -118,7 +124,26 @@ export async function buildApp(sql: Sql, options: Options) {
     return accounts.getMe(sql, account);
   });
 
-  // Nearby
+  app.post("/api/me/verify", async (req) => {
+    const account = await who(req);
+    await accounts.currentAlias(sql, account);
+    await requestVerification(sql, account, z.object({ name: z.string().max(REAL_NAME_MAX) }).parse(req.body).name);
+    return accounts.getMe(sql, account);
+  });
+  app.put("/api/me/profile", async (req) => {
+    const account = await who(req);
+    const body = z.object({ about: z.string().max(ABOUT_MAX), searchable: z.boolean(), showDistance: z.boolean() }).parse(req.body);
+    await updateProfile(sql, account, body);
+    return accounts.getMe(sql, account);
+  });
+  app.put("/api/me/photo", { bodyLimit: PHOTO_MAX_BYTES * 2 }, async (req) => {
+    const account = await who(req);
+    await setPhoto(sql, account, z.object({ jpeg: z.base64().min(8).nullable() }).parse(req.body).jpeg);
+    return accounts.getMe(sql, account);
+  });
+
+  // Nearby, and people found by real name
+
 
   app.post("/api/nearby", async (req) =>
     getNearby(sql, await who(req), z.object({ cell: z.string().max(20) }).parse(req.body).cell));
@@ -126,15 +151,22 @@ export async function buildApp(sql: Sql, options: Options) {
     const account = await who(req);
     return chats.open(account, byId.parse(req.params).id, z.object({ text: text(OPENING_MAX) }).parse(req.body).text);
   });
-  app.post("/api/nearby/:id/block", async (req, reply) => {
-    await chats.blockFromList(await who(req), byId.parse(req.params).id);
-    return reply.code(204).send();
+  app.post("/api/search", async (req) => search(sql, await who(req), z.object({ name: z.string().max(REAL_NAME_MAX) }).parse(req.body).name));
+  app.post("/api/people/:id/chat", async (req) => {
+    const account = await who(req);
+    return chats.openFromSearch(account, byId.parse(req.params).id, z.object({ text: text(OPENING_MAX) }).parse(req.body).text);
   });
-  app.post("/api/nearby/:id/report", async (req, reply) => {
-    const { reason, note } = reportBody.parse(req.body);
-    await chats.reportFromList(await who(req), byId.parse(req.params).id, reason, note);
-    return reply.code(204).send();
-  });
+  for (const where of ["nearby", "people"] as const) {
+    app.post(`/api/${where}/:id/block`, async (req, reply) => {
+      await chats.blockFound(await who(req), where, byId.parse(req.params).id);
+      return reply.code(204).send();
+    });
+    app.post(`/api/${where}/:id/report`, async (req, reply) => {
+      const { reason, note } = reportBody.parse(req.body);
+      await chats.reportFound(await who(req), where, byId.parse(req.params).id, reason, note);
+      return reply.code(204).send();
+    });
+  }
 
   // Chats
 
@@ -153,6 +185,18 @@ export async function buildApp(sql: Sql, options: Options) {
     await chats.answer(await who(req), byId.parse(req.params).id, answer);
     return reply.code(204).send();
   });
+  for (const [method, path, act] of [
+    ["POST", "reveal", chats.reveal], ["POST", "swap", chats.swap],
+    ["POST", "offer", chats.offer], ["DELETE", "offer", chats.withdrawOffer],
+  ] as const) {
+    app.route({
+      method, url: `/api/chats/:id/${path}`,
+      handler: async (req, reply) => {
+        await act.call(chats, await who(req), byId.parse(req.params).id);
+        return reply.code(204).send();
+      },
+    });
+  }
   app.delete("/api/chats/:id", async (req, reply) => {
     await chats.remove(await who(req), byId.parse(req.params).id);
     return reply.code(204).send();

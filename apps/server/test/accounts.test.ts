@@ -41,6 +41,13 @@ test("a login code stops working after five wrong guesses", async () => {
   assert.equal((await p.post("/api/login/verify", { phone: p.phone, code: p.code() })).statusCode, 401);
 });
 
+test("asking for a code doesn't sign anyone in", async () => {
+  const p = t.newcomer();
+  const res = await p.post("/api/login/code", { phone: p.phone });
+  assert.deepEqual(res.json(), { signedIn: false });
+  assert.equal(res.headers["set-cookie"], undefined);
+});
+
 test("a login code works once", async () => {
   const p = t.newcomer();
   await p.logIn();
@@ -49,7 +56,7 @@ test("a login code works once", async () => {
 
 test("codes are limited per number", async () => {
   const p = t.newcomer();
-  for (let i = 0; i < 5; i++) assert.equal((await p.post("/api/login/code", { phone: p.phone })).statusCode, 204);
+  for (let i = 0; i < 5; i++) assert.equal((await p.post("/api/login/code", { phone: p.phone })).statusCode, 200);
   assert.equal((await p.post("/api/login/code", { phone: p.phone })).statusCode, 429);
 });
 
