@@ -1,0 +1,162 @@
+/* A roadside verge in June: sky above, meadow below, clover for anything you can act on. */
+:root {
+  --sky: #bfe0f2;
+  --meadow: #1d6b3a;
+  --pine: #0f2e1e;
+  --clover: #b8236a;
+  --mist: #e9f2ee;
+  --stone: #55695f;
+  --line: #d3e0da;
+  color: var(--pine);
+  background: #fff;
+  font: 400 1.0625rem/1.45 "National Park Variable", system-ui, sans-serif;
+  accent-color: var(--clover);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body, #root { height: 100%; }
+h1 { font-size: 1.75rem; font-weight: 750; line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+h2 { font-size: 1.1875rem; font-weight: 700; line-height: 1.25; }
+p { text-wrap: pretty; overflow-wrap: anywhere; }
+ul { padding: 0; list-style: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--clover); outline-offset: 2px; }
+.grass { display: block; flex: none; }
+
+/* Controls */
+.main, .second { display: inline-block; padding: 0.7rem 1.25rem; border-radius: 0.625rem; font-weight: 700; text-align: center; text-decoration: none; }
+.main { background: var(--clover); color: #fff; }
+.main:hover:not(:disabled) { background: #971a55; }
+.main:disabled { background: #d9a3bd; }
+.second { color: var(--pine); box-shadow: inset 0 0 0 2px var(--pine); }
+.second:hover:not(:disabled) { background: var(--mist); }
+.second:disabled { opacity: 0.45; }
+.small { padding: 0.4rem 0.85rem; font-size: 0.9375rem; }
+.quiet { padding: 0.5rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+.field { display: grid; gap: 0.35rem; font-weight: 600; }
+.field input, .field textarea, .conversation textarea { width: 100%; padding: 0.65rem 0.8rem; border: 2px solid var(--stone); border-radius: 0.5rem; background: #fff; font-weight: 400; resize: none; }
+.code { max-width: 11rem; font-size: 1.5rem; letter-spacing: 0.2em; }
+.check, .choices label { display: flex; gap: 0.6rem; align-items: center; }
+.check input, .choices input { width: 1.2rem; height: 1.2rem; flex: none; }
+.choices { border: 0; padding: 0; display: grid; gap: 0.55rem; }
+.choices legend { font-weight: 600; margin-bottom: 0.5rem; padding: 0; }
+.hint { font-size: 0.9375rem; color: var(--stone); }
+.problem { padding: 0.6rem 0.8rem; border-radius: 0.5rem; background: #fbe6ee; color: #7a1143; }
+.row { display: flex; gap: 0.75rem; align-items: center; }
+.row .hint { margin-right: auto; }
+.badge { min-width: 1.4rem; padding: 0 0.4rem; border-radius: 1rem; background: var(--clover); color: #fff; font-size: 0.875rem; line-height: 1.4rem; text-align: center; }
+
+/* The meadow */
+.sky { position: relative; overflow: hidden; background: var(--sky); }
+.meadow { position: absolute; inset: auto 0 0; height: 100%; border-bottom: 0.5rem solid var(--meadow); }
+.meadow span { position: absolute; bottom: -2px; transform-origin: bottom; animation: grow 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+@keyframes grow { from { transform: scaleY(0); } }
+
+/* Signing up */
+.signup { max-width: 30rem; min-height: 100%; margin: 0 auto; }
+.signup .sky { height: 11rem; }
+.signup-body, .signup form { display: grid; gap: 1.1rem; justify-items: start; }
+.signup-body { padding: 1.75rem 1.25rem 5rem; }
+.signup form, .signup .field, .signup .pick { width: 100%; }
+.signup h1 { font-size: 2.25rem; }
+.rules { padding: 1rem 1.1rem; background: var(--mist); border-radius: 0.5rem; }
+.rules ul { display: grid; gap: 0.6rem; margin-top: 0.6rem; padding-left: 1.1rem; list-style: disc; }
+.pick { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.pick > .pick-name, .pick > .problem { width: 100%; }
+.pick-name { display: flex; align-items: flex-end; gap: 0.75rem; font-size: 1.75rem; line-height: 1.2; overflow-wrap: anywhere; }
+
+/* The app: one column on phones, list and chat side by side on wide screens */
+.app { height: 100dvh; }
+.side { height: 100%; display: flex; flex-direction: column; }
+.detail { display: none; height: 100%; }
+.in-chat .side { display: none; }
+.in-chat .detail { display: block; }
+.pane { flex: 1; overflow-y: auto; }
+.side nav { display: flex; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.side nav a { flex: 1; display: flex; justify-content: center; align-items: center; gap: 0.4rem; padding: 0.95rem 0; border-top: 4px solid transparent; color: var(--stone); font-weight: 600; text-decoration: none; }
+.side nav a[aria-current] { color: var(--pine); border-color: var(--meadow); font-weight: 750; }
+.side nav a:focus-visible, .people :focus-visible { outline-offset: -3px; }
+@media (min-width: 52rem) {
+  .app { display: grid; grid-template-columns: 25rem 1fr; }
+  .side, .in-chat .side { display: flex; min-height: 0; border-right: 1px solid var(--line); }
+  .detail { display: block; min-height: 0; }
+  .conversation .back { display: none; }
+}
+
+.nearby .sky { min-height: 13.5rem; padding: 1.25rem 1.25rem 0; }
+.nearby .sky h1 { position: relative; z-index: 100; max-width: 18ch; }
+.my-status { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1.25rem; background: var(--mist); }
+.my-status > div:not(.row) { flex: 1; min-width: 0; display: grid; }
+.my-status > div > span { font-size: 0.9375rem; color: var(--stone); overflow-wrap: anywhere; }
+.my-status button { flex: none; }
+.my-status.editing { display: grid; padding-block: 1rem; }
+.note { padding: 0.8rem 1.25rem; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
+.nearby > .problem { margin: 0.75rem 1.25rem; }
+
+.people button, .people a { display: flex; align-items: center; gap: 0.85rem; width: 100%; min-height: 4.5rem; padding: 0.5rem 1.25rem; border-bottom: 1px solid var(--line); color: inherit; text-align: left; text-decoration: none; }
+.people a[aria-current] { background: var(--mist); }
+@media (hover: hover) { .people button:hover, .people a:hover { background: var(--mist); } }
+.people strong { font-weight: 700; }
+.people button > span, .people a > span:not(.aside) { flex: 1; min-width: 0; display: grid; }
+.people span > span { color: var(--stone); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.people a span > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.people em { flex: none; font-style: normal; font-size: 0.875rem; color: var(--meadow); font-weight: 600; }
+.people .aside { flex: none; display: grid; justify-items: end; gap: 0.2rem; font-size: 0.875rem; color: var(--stone); }
+.chats > h1 { padding: 1.25rem; }
+.chats > h2 { padding: 1rem 1.25rem 0.4rem; }
+.empty { display: grid; gap: 1rem; justify-items: start; max-width: 32rem; padding: 1.5rem 1.25rem; }
+.placeholder { height: 100%; max-width: none; place-content: center; color: var(--stone); }
+.you { padding: 1.75rem 1.25rem; }
+.you > * + * { margin-top: 1rem; }
+.you > h2 { margin-top: 2rem; }
+.you > h2 + p { margin-top: 0.4rem; }
+.you > .quiet { margin-left: -0.5rem; }
+
+/* A conversation */
+.conversation { height: 100%; display: flex; flex-direction: column; }
+.conversation > header { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; background: var(--sky); }
+.conversation > header > div { flex: 1; min-width: 0; }
+.conversation > header h1 { font-size: 1.1875rem; overflow-wrap: anywhere; }
+.conversation > header span { font-size: 0.875rem; }
+.messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.3rem; padding: 1rem; }
+.messages > :first-child { margin-top: auto; }
+.message { align-self: flex-start; max-width: min(80%, 34rem); }
+.message p { padding: 0.55rem 0.85rem; border-radius: 1.1rem 1.1rem 1.1rem 0.25rem; background: var(--mist); white-space: pre-wrap; }
+.message time { display: block; margin: 0.2rem 0.4rem 0.6rem; font-size: 0.8125rem; color: var(--stone); }
+.message.mine { align-self: flex-end; }
+.message.mine p { border-radius: 1.1rem 1.1rem 0.25rem 1.1rem; background: var(--meadow); color: #fff; }
+.message.mine time { text-align: right; }
+.conversation footer { display: grid; gap: 0.75rem; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.conversation footer form { display: flex; align-items: flex-end; gap: 0.6rem; }
+.conversation textarea { field-sizing: content; max-height: 9rem; }
+
+/* Dialogs */
+dialog { width: min(30rem, 100%); max-width: 100%; max-height: 90dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 1rem 1rem 0 0; color: inherit; }
+dialog::backdrop { background: rgb(15 46 30 / 0.55); }
+.dialog-body, .dialog-body form, .menu { display: grid; gap: 1rem; }
+.dialog-body { padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+.dialog-body > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.dialog-body h2 { font-size: 1.375rem; overflow-wrap: anywhere; min-width: 0; }
+.person { display: flex; align-items: flex-end; gap: 1rem; }
+.person p { font-size: 1.1875rem; }
+.safety { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+@media (min-width: 52rem) { dialog { margin: auto; border-radius: 1rem; } }
+
+.toast { position: fixed; inset: 1rem 1rem auto; z-index: 200; display: grid; justify-items: center; pointer-events: none; }
+.toast span { padding: 0.65rem 1.1rem; border-radius: 0.625rem; background: var(--pine); color: #fff; font-weight: 600; }
+
+/* Deliberately plain, so it never passes for part of the product */
+.dev-toggle, .dev { position: fixed; right: 0; top: 40%; z-index: 150; background: #222; color: #fff; font: 0.8125rem/1.4 system-ui, sans-serif; }
+.dev-toggle { padding: 0.3rem 0.6rem; opacity: 0.75; }
+.dev { width: 17rem; max-width: calc(100vw - 1rem); display: grid; gap: 0.75rem; padding: 0.75rem; }
+.dev header { display: flex; justify-content: space-between; }
+.dev > div { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.dev button { padding: 0.2rem 0.5rem; background: #444; }
+.dev button[aria-pressed="true"] { background: #2f7f3c; }
+.dev button:disabled { opacity: 0.5; }
+.dev input { width: 4rem; color: #000; background: #fff; border: 0; padding: 0.15rem 0.3rem; }
+.dev output { font-weight: 700; font-size: 1rem; }
+.dev a { color: #9fd0ff; }
+
+@media (prefers-reduced-motion: reduce) { .meadow span { animation: none; } }

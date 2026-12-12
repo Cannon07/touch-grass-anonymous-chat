@@ -1,0 +1,122 @@
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { REPORT_REASONS, type ReportReason } from "@touch-grass/shared";
+import { api, explain, type Target } from "./api.ts";
+
+export const Toast = createContext<(text: string) => void>(() => {});
+export const useToast = () => useContext(Toast);
+
+/** Runs one action at a time and keeps its error for showing next to the control. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const running = useRef(false);
+  async function run(action: () => Promise<unknown>): Promise<void> {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(explain(e));
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+  return { busy, error, run };
+}
+
+export const Problem = ({ text }: { text: string | null }) => (text ? <p className="problem" role="alert">{text}</p> : null);
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="dialog-body">
+        <header>
+          <h2>{title}</h2>
+          <button type="button" className="quiet" onClick={onClose}>Close</button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+/** Report and block. `doing` picks which one is open. */
+export function Safety({ target, doing, onClose, onBlocked }: {
+  target: Target; doing: "report" | "block"; onClose: () => void; onBlocked: () => void;
+}) {
+  const toast = useToast();
+  const { busy, error, run } = useAction();
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [note, setNote] = useState("");
+  const [alsoBlock, setAlsoBlock] = useState(true);
+
+  if (doing === "block") {
+    return (
+      <Dialog title={`Block ${target.name}?`} onClose={onClose}>
+        <p>You won't see each other nearby or get each other's messages, even if one of you changes username. They won't be told.</p>
+        <p>You can't undo this yet.</p>
+        <Problem text={error} />
+        <button className="main" disabled={busy} onClick={() => run(async () => {
+          await api.block(target);
+          toast(`Blocked ${target.name}`);
+          onBlocked();
+        })}>Block {target.name}</button>
+      </Dialog>
+    );
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!reason) return;
+    void run(async () => {
+      await api.report(target, reason, note);
+      if (alsoBlock) await api.block(target);
+      toast(alsoBlock ? `Reported and blocked ${target.name}` : `Reported ${target.name}`);
+      if (alsoBlock) onBlocked();
+      else onClose();
+    });
+  }
+  return (
+    <Dialog title={`Report ${target.name}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <fieldset className="choices">
+          <legend>What's wrong?</legend>
+          {Object.entries(REPORT_REASONS).map(([key, label]) => (
+            <label key={key}>
+              <input type="radio" name="reason" checked={reason === key} onChange={() => setReason(key as ReportReason)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        <label className="field">
+          Anything else we should know? (optional)
+          <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} />
+          Block them too
+        </label>
+        <p className="hint">{target.kind === "chats" ? "We keep a copy of the recent messages so we can review them." : "We keep a copy of their username and status so we can review them."} They won't be told who reported them.</p>
+        <Problem text={error} />
+        <button className="main" disabled={busy || !reason}>Send report</button>
+      </form>
+    </Dialog>
+  );
+}
+
+export function when(iso: string): string {
+  const date = new Date(iso);
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return sameDay
+    ? date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : date.toLocaleDateString([], { day: "numeric", month: "short" });
+}

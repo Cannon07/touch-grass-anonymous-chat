@@ -43,6 +43,16 @@ test("writing to the same person twice returns the first chat", async () => {
   assert.deepEqual(await texts(b, chat), ["One"]);
 });
 
+test("writing to someone you ignored brings their request back", async () => {
+  const [a, b] = await pair();
+  const chat = await a.open(b);
+  await b.post(`/api/chats/${chat}/answer`, { answer: "ignore" });
+  assert.equal(await a.open(b), chat);
+  assert.deepEqual(await b.chats(), [], "the sender can't bring it back");
+  assert.equal(await b.open(a), chat);
+  assert.deepEqual((await b.chats()).map((c) => c.state), ["request"]);
+});
+
 test("opening messages can't carry contact details, but accepted chats can", async () => {
   const [a, b] = await pair();
   const id = await a.find(b);

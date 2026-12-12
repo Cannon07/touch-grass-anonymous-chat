@@ -115,6 +115,9 @@ export class Chats {
       const [created] = await tx<{ id: string }[]>`
         insert into chat.chats (pair_key) values (${pair}) on conflict (pair_key) do nothing returning id`;
       if (!created) {
+        // Writing to someone whose request you ignored brings the request back.
+        await tx`update chat.chats set state = 'requested' where pair_key = ${pair} and state = 'ignored'
+          and exists (select 1 from chat.members where chat_id = chats.id and alias_id = ${me.id} and not is_sender)`;
         const [existing] = await tx<{ id: string }[]>`select id from chat.chats where pair_key = ${pair}`;
         return { chatId: existing!.id, sent: false, to: them.account_id };
       }
