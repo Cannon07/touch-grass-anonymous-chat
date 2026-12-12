@@ -108,6 +108,8 @@ button:disabled { cursor: default; }
 .empty { display: grid; gap: 1rem; justify-items: start; max-width: 32rem; padding: 1.5rem 1.25rem; }
 .placeholder { height: 100%; max-width: none; place-content: center; color: var(--stone); }
 .you { padding: 1.75rem 1.25rem; }
+.you h1 { font-size: min(1.75rem, 6.6vw); min-width: 0; }
+.you .grass { margin-left: -1.25rem; }
 .you > * + * { margin-top: 1rem; }
 .you > h2 { margin-top: 2rem; }
 .you > h2 + p { margin-top: 0.4rem; }
