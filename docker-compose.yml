@@ -1,0 +1,19 @@
+name: touch-grass
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: touchgrass
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: touchgrass
+    ports:
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "touchgrass"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+volumes:
+  db-data:

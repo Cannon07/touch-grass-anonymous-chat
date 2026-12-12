@@ -1,0 +1,26 @@
+{
+  "name": "@touch-grass/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "DEV_TOOLS=1 node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "test": "node --test --test-concurrency=1 --test-timeout=60000 'test/*.test.ts'",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/websocket": "^11.3.8",
+    "@touch-grass/shared": "workspace:^",
+    "fastify": "^5.12.9",
+    "h3-js": "^4.5.0",
+    "postgres": "^4.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "ws": "^8.23.2"
+  }
+}
