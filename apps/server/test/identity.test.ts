@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { latLngToCell } from "h3-js";
 import type { Chat, Me } from "@touch-grass/shared";
 import { rules } from "../src/config.ts";
-import { searchWords } from "../src/profiles.ts";
+import { finishVerification, searchWords } from "../src/profiles.ts";
 import { band } from "../src/search.ts";
 import { park, settle, setUp } from "./helpers.ts";
 
@@ -62,6 +62,22 @@ test("being searchable needs a verified name, a description, and a choice", asyn
   assert.equal((await set({ about: "Plays bass" })).statusCode, 200);
   assert.equal((await look(other, p))!.about, "Plays bass");
   assert.equal((await p.post("/api/me/verify", { name: "Someone Else" })).statusCode, 409);
+});
+
+test("asking to be found at signup takes effect once the name is approved", async () => {
+  const [p, by] = [await t.join(), await t.join()];
+  p.realName = newName();
+  const ask = (body: object) => p.post("/api/me/verify", { name: p.realName, searchable: true, ...body });
+  assert.equal((await ask({})).statusCode, 422, "too bare to tell apart");
+  assert.equal((await ask({ about: "I'm @priya on insta" })).statusCode, 422);
+  const me = (await ask({ about: "Plays bass" })).json<Me>();
+  assert.ok(me.stage === "ready" && me.profile.state === "pending" && me.profile.willBeFindable);
+  assert.equal(await look(by, p), undefined, "not before it's approved");
+  await finishVerification(t.sql, p.accountId, false);
+  assert.equal(await look(by, p), undefined, "not if it's declined");
+  await ask({ about: "Plays bass" });
+  await finishVerification(t.sql, p.accountId, true);
+  assert.equal((await look(by, p))!.about, "Plays bass");
 });
 
 test("search matches the start of any name, ignoring case and accents", async () => {

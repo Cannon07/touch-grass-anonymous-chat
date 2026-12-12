@@ -67,7 +67,8 @@ is needed to handle abuse and valid legal requests. The app says so plainly.
 
 ### Search by real name
 
-- Being searchable is opt-in and off by default.
+- Being searchable is opt-in and off by default. Signing up ends with an optional step that asks, and
+  it takes effect once the name is verified.
 - Results show a verified name and a photo or short description, because names are not unique.
 - Results never show or hint at someone's nearby username.
 - Each search chat uses a fresh, one-off name for the sender.

@@ -19,7 +19,7 @@ test("below 20 people, the list says only that there aren't enough", async () =>
   const cell = newCity();
   const p = await t.join(cell);
   await t.crowd(19, cell);
-  assert.deepEqual(await p.nearby(cell), { enough: false });
+  assert.deepEqual(await p.nearby(cell), { enough: false, needed: 20 });
   await t.crowd(1, cell);
   const list = await p.nearby(cell);
   assert.ok(list.enough && list.total === 20 && list.withinKm === 1);
@@ -36,7 +36,7 @@ test("the area widens until it finds enough people, up to 10 km", async () => {
   const far = newCity();
   const q = await t.join(far);
   await t.crowd(20, gridRing(far, rules.maxRings + 1)[0]);
-  assert.deepEqual(await q.nearby(far), { enough: false });
+  assert.deepEqual(await q.nearby(far), { enough: false, needed: 20 });
 });
 
 test("entries carry nothing about distance, activity or location", async () => {
@@ -76,7 +76,7 @@ test("jumping around the map stops working", async () => {
     await p.nearby(b);
     await p.nearby(a);
   }
-  assert.deepEqual(await p.nearby(b), { enough: false });
+  assert.deepEqual(await p.nearby(b), { enough: false, needed: 20 });
 });
 
 test("a new username appears after a delay, without the old status", async () => {

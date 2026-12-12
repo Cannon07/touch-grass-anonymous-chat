@@ -127,7 +127,10 @@ export async function buildApp(sql: Sql, options: Options) {
   app.post("/api/me/verify", async (req) => {
     const account = await who(req);
     await accounts.currentAlias(sql, account);
-    await requestVerification(sql, account, z.object({ name: z.string().max(REAL_NAME_MAX) }).parse(req.body).name);
+    const { name, ...extra } = z.object({
+      name: z.string().max(REAL_NAME_MAX), about: z.string().max(ABOUT_MAX).default(""), searchable: z.boolean().default(false),
+    }).parse(req.body);
+    await requestVerification(sql, account, name, extra);
     return accounts.getMe(sql, account);
   });
   app.put("/api/me/profile", async (req) => {

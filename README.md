@@ -42,7 +42,7 @@ these accounts and the fake users, and leaves any other accounts alone.
 |---|---|---|
 | Alice Moreau | `+44 7700 900001` | Everything below. Has one chat in each state |
 | Ben Achebe | `+44 7700 900002` | Chatting live with Alice, revealing, offering to swap names |
-| Chloe Tan | `+44 7700 900003` | Approving or declining a name check, in **Dev tools** |
+| Chloe Tan | `+44 7700 900003` | Approving or declining a name check, in **Dev tools**. Once approved, Chloe can be found by name |
 | Any other number | | Signing up from the start |
 
 There are also 45 fake users in Hyde Park. They accept requests, reply and accept name swaps.
@@ -59,8 +59,12 @@ Things to try as Alice:
 To be two people at once, sign in as Alice at <http://alice.localhost:5190> and as Ben at
 <http://bob.localhost:5190>. They already have a chat open.
 
-With your own account, the nearby list stays empty until there are 20 other people around. Pick a
-place in **Dev tools** to join the fake users there.
+With your own account, pick the same place as the others in **Dev tools**. If you add your real name,
+**Dev tools** also has the button that approves it.
+
+In development the nearby list opens with 3 people around, counting you. Real users need 20 others,
+because with only a few it's easy to work out who's who. To test that rule, run
+`CROWD_MINIMUM=20 pnpm dev`. Production ignores the setting.
 
 ## Check it
 
