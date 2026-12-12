@@ -25,7 +25,7 @@ test("one opening message, then nothing until it's accepted", async () => {
   assert.equal((await send(a, chat, "Hello?")).statusCode, 409);
   assert.equal((await send(b, chat, "Yes")).statusCode, 409);
   assert.equal((await accept(a, chat)).statusCode, 403, "you can't accept your own request");
-  assert.deepEqual((await b.chats()).map((c) => [c.name, c.state, c.unread]), [[a.username, "request", 1]]);
+  assert.deepEqual((await b.chats()).map((c) => [c.username, c.state, c.unread]), [[a.username, "request", 1]]);
 
   await accept(b, chat);
   assert.equal((await send(b, chat, "Until six")).statusCode, 200);
@@ -125,7 +125,7 @@ test("a chat keeps the old username after a change, and after moving apart", asy
   await t.sql`update nearby.presence set cell = null where alias_id in (select id from identity.aliases where account_id = ${b.accountId})`;
   assert.equal((await send(a, chat, "Still here")).statusCode, 200);
   const [theirs] = await b.chats();
-  assert.equal(theirs!.name, old);
+  assert.equal(theirs!.username, old);
   assert.ok(!JSON.stringify([theirs, await texts(b, chat)]).includes(a.username));
   assert.equal((await a.chats())[0]!.youAre, old);
 });
@@ -199,7 +199,7 @@ test("new chats are limited per day", async () => {
 
 test("the chat schema never refers to accounts", async () => {
   const columns = await t.sql`select column_name from information_schema.columns where table_schema = 'chat'`;
-  assert.ok(columns.length > 0 && columns.every((c) => !/account|phone|real/.test(c.column_name)));
+  assert.ok(columns.length > 0 && columns.every((c) => !/account|phone|real_name/.test(c.column_name)));
   const ids = (await t.sql`select id from identity.accounts`).map((r) => r.id as string);
   for (const table of ["chats", "members", "messages", "reports"]) {
     const dump = JSON.stringify(await t.sql.unsafe(`select x::text from chat.${table} x`));

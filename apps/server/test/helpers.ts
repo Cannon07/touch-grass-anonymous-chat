@@ -1,9 +1,10 @@
 import { latLngToCell } from "h3-js";
 import type { LightMyRequestResponse } from "fastify";
 import type { WebSocket } from "ws";
-import { GRID_RESOLUTION, type Chat, type Me, type Nearby, type ServerEvent } from "@touch-grass/shared";
+import { GRID_RESOLUTION, type Chat, type Me, type Nearby, type SearchResults, type ServerEvent } from "@touch-grass/shared";
 import { buildApp } from "../src/app.ts";
 import { rules } from "../src/config.ts";
+import { finishVerification } from "../src/profiles.ts";
 import { connect, migrate } from "../src/db.ts";
 
 const admin = "postgres://touchgrass:local-only@127.0.0.1:5440/touchgrass";
@@ -35,6 +36,9 @@ export async function setUp(options: { devTools?: boolean } = {}) {
     cookie = "";
     accountId = "";
     username = "";
+    realName = "";
+    /** People who searched for them or whom they told. Anyone else being sent their name is a leak. */
+    knownTo = new Set<Person>([this]);
 
     async call(method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: object): Promise<LightMyRequestResponse> {
       const res = await app.inject({ method, url, remoteAddress: this.ip, headers: { cookie: this.cookie }, ...(payload && { payload }) });
@@ -72,6 +76,13 @@ export async function setUp(options: { devTools?: boolean } = {}) {
       if (me.stage === "ready") this.username = me.username;
       return me;
     }
+    async verify(realName: string, settings: { searchable?: boolean; showDistance?: boolean } = {}) {
+      this.realName = realName;
+      await this.post("/api/me/verify", { name: realName });
+      await finishVerification(sql, this.accountId, true);
+      return this.call("PUT", "/api/me/profile", { about: "Plays the tuba", searchable: false, showDistance: false, ...settings });
+    }
+    search = async (name: string) => (await this.post("/api/search", { name })).json<SearchResults>().people;
     async live(): Promise<ServerEvent[]> {
       const events: ServerEvent[] = [];
       const socket: WebSocket = await app.injectWS("/api/live", { headers: { cookie: this.cookie } });
@@ -106,6 +117,7 @@ export async function setUp(options: { devTools?: boolean } = {}) {
       for (const { by, what } of seen) {
         for (const p of people) {
           if (p.accountId && what.includes(p.accountId)) found.push(`${by.username} was sent the account ID of ${p.username}`);
+          if (p.realName && !p.knownTo.has(by) && what.includes(p.realName)) found.push(`${by.username} was sent the real name of ${p.username}`);
           if (what.includes(p.phone.slice(1))) found.push(`${by.username} was sent the phone number of ${p.username}`);
         }
       }

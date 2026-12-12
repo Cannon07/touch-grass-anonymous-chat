@@ -1,11 +1,12 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import type { Me } from "@touch-grass/shared";
+import type { Me, Profile } from "@touch-grass/shared";
 import { config, rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
 import { randomName } from "./names.ts";
+import { realPerson } from "./profiles.ts";
 
-const hash = (kind: string, value: string) => createHmac("sha256", config.hashSecret).update(`${kind}:${value}`).digest();
+export const hash = (kind: string, value: string) => createHmac("sha256", config.hashSecret).update(`${kind}:${value}`).digest();
 
 export function normalisePhone(input: string): string {
   const phone = input.replace(/[\s().-]/g, "");
@@ -77,6 +78,8 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
     {
       adult: boolean; refused: boolean; candidate_name: string | null; name: string | null;
       changeable_at: Date | null; visible_from: Date | null; status: string | null;
+      profile_state: "pending" | "declined" | "verified" | null;
+      real_name: string; about: string; photo: Buffer | null; searchable: boolean; show_distance: boolean;
     }[]
   >`
     select a.adult_declared_at is not null as adult,
@@ -84,17 +87,25 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
       a.candidate_name, al.name,
       al.created_at + make_interval(hours => ${rules.usernameChangeHours}) as changeable_at,
       case when al.visible_from > now() then al.visible_from end as visible_from,
-      case when p.status_expires_at > now() then p.status end as status
+      case when p.status_expires_at > now() then p.status end as status,
+      pr.state as profile_state, pr.real_name, pr.about, pr.photo, pr.searchable, pr.show_distance
     from identity.accounts a
-    left join identity.aliases al on al.account_id = a.id and al.retired_at is null
+    left join identity.profiles pr on pr.account_id = a.id
+    left join identity.aliases al on al.account_id = a.id and al.kind = 'nearby' and al.retired_at is null
     left join nearby.presence p on p.alias_id = al.id
     where a.id = ${accountId}`;
   if (!row) throw new UserError(401, "signed_out", "Sign in to continue.");
   if (row.refused) return { stage: "refused", devTools };
   if (!row.adult) return { stage: "age", devTools };
   if (!row.name) return { stage: "username", candidate: row.candidate_name ?? (await shuffleName(sql, accountId)), devTools };
+  const profile: Profile = !row.profile_state
+    ? { state: "none" }
+    : row.profile_state !== "verified"
+      ? { state: row.profile_state, name: row.real_name }
+      : { state: "verified", ...realPerson(row), searchable: row.searchable, showDistance: row.show_distance };
   return {
     stage: "ready",
+    profile,
     username: row.name,
     status: row.status,
     changeableAt: row.changeable_at!.toISOString(),
@@ -147,7 +158,7 @@ export async function takeName(sql: Sql, accountId: string): Promise<void> {
     if (!name) throw new UserError(409, "no_candidate", "Shuffle a username first.");
     const [current] = await tx<{ id: string; locked: boolean }[]>`
       select id, created_at > now() - make_interval(hours => ${rules.usernameChangeHours}) as locked
-      from identity.aliases where account_id = ${accountId} and retired_at is null`;
+      from identity.aliases where account_id = ${accountId} and kind = 'nearby' and retired_at is null`;
     if (current?.locked) throw new UserError(429, "too_soon", "You can change your username once a day.");
     let wait = 0;
     if (current) {
@@ -172,7 +183,17 @@ export interface Alias {
 
 export async function currentAlias(db: Db, accountId: string): Promise<Alias> {
   const [alias] = await db<Alias[]>`
-    select id, name from identity.aliases where account_id = ${accountId} and retired_at is null`;
+    select id, name from identity.aliases where account_id = ${accountId} and kind = 'nearby' and retired_at is null`;
   if (!alias) throw new UserError(403, "not_ready", "Finish signing up first.");
   return alias;
+}
+
+/** A name used for one search chat only, so the person it reaches can't match it to the nearby list. */
+export async function createOneOffAlias(db: Db, accountId: string): Promise<Alias> {
+  for (;;) {
+    const [alias] = await db<Alias[]>`
+      insert into identity.aliases (account_id, name, kind) values (${accountId}, ${randomName()}, 'search')
+      on conflict (name) do nothing returning id, name`;
+    if (alias) return alias;
+  }
 }

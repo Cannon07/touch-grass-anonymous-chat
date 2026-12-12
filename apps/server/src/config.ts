@@ -29,6 +29,12 @@ export const rules = {
   usernameChangeHours: 24,
   reappearMinutes: { min: 2, max: 10 },
   openingsPerDay: 20,
+  searchesPerDay: 30,
+  searchRequestsPerDay: 5,
+  searchResults: 10,
+  /** Distance is compared on a much coarser grid than the list: cells about 6 km across. */
+  distanceResolution: 6,
+  distanceRings: { nearby: 1, area: 4 },
   movesPerHour: 30,
   sessionDays: 30,
   codeMinutes: 10,
