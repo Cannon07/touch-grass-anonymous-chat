@@ -56,7 +56,7 @@ export async function getNearby(sql: Sql, accountId: string, cell: string): Prom
   }
   const me = await currentAlias(sql, accountId);
   const found = await findAround(sql, accountId, await setPresence(sql, accountId, me.id, cell));
-  if (!found) return { enough: false };
+  if (!found) return { enough: false, needed: rules.crowdMinimum };
 
   // A fixed shuffle for each viewer. Any meaningful order, such as by distance or last activity,
   // would give something away.

@@ -44,7 +44,8 @@ export type Me =
 /** Your own real-name profile. */
 export type Profile =
   | { state: "none" }
-  | { state: "pending" | "declined"; name: string }
+  /** willBeFindable: they asked to be found by name once the name is verified. */
+  | { state: "pending" | "declined"; name: string; about: string; willBeFindable: boolean }
   | ({ state: "verified"; searchable: boolean; showDistance: boolean } & RealPerson);
 
 /** Someone's real identity, sent only to people who searched for them or whom they told. */
@@ -82,7 +83,8 @@ export interface NearbyPerson {
 
 export type Nearby =
   | { enough: true; total: number; withinKm: number; people: NearbyPerson[] }
-  | { enough: false };
+  /** How many other people there must be before the list is shown. Never how many there are. */
+  | { enough: false; needed: number };
 
 /**
  * sent: you wrote first and have had no answer. The server never says whether that is because the

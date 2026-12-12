@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { Me } from "@touch-grass/shared";
 import { api } from "./api.ts";
 import { Grass, Meadow } from "./Grass.tsx";
+import { NameForm } from "./RealName.tsx";
 import { Problem, useAction } from "./ui.tsx";
 
 const verge = ["mossyfox12", "shylark80", "dustyhare31", "luckywren77", "mellowowl45", "windytoad19", "quietelk62", "sunnymoth28", "boldvole93", "hazyibis50", "keenstoat14", "merrynewt66"];
@@ -132,5 +133,16 @@ export const Username = ({ candidate, onMe }: { candidate: string; onMe: (me: Me
     <h1>This is you</h1>
     <p>People nearby see this name and its plant, nothing else. You can change it once a day.</p>
     <PickName first={candidate} label="Use this name" onTaken={onMe} />
+  </Page>
+);
+
+/** The last step of signing up. Skipping it loses nothing: the same form is under You. */
+export const FindMe = ({ onMe, onSkip }: { onMe: (me: Me) => void; onSkip: () => void }) => (
+  <Page>
+    <h1>Let people find you by name?</h1>
+    <p>This is optional. People who know you can look you up by your real name and send you one message, without saying who they are. They never see your username, and people nearby don't see your name unless you tell them.</p>
+    <NameForm profile={{ state: "none" }} findable label="Let people find me" onMe={onMe} />
+    <button type="button" className="quiet" onClick={onSkip}>Skip for now</button>
+    <p className="hint">You can add your name or turn this off later, under You.</p>
   </Page>
 );

@@ -6,7 +6,7 @@ import { Dev } from "./Dev.tsx";
 import { usePlace } from "./location.ts";
 import { Nearby } from "./Nearby.tsx";
 import { Search } from "./Search.tsx";
-import { Age, Refused, SignIn, Username } from "./SignUp.tsx";
+import { Age, FindMe, Refused, SignIn, Username } from "./SignUp.tsx";
 import { Toast } from "./ui.tsx";
 import { You } from "./You.tsx";
 
@@ -30,6 +30,7 @@ export function App() {
   const [toast, setToast] = useState<{ text: string } | null>(null);
   const { place, locate, pretend } = usePlace();
   const [tab, chatId] = useHash();
+  const [justJoined, setJustJoined] = useState(false);
 
   const setMe = useCallback((me: Me) => setSession({ state: "in", me }), []);
   const loadMe = useCallback(() => {
@@ -82,7 +83,14 @@ export function App() {
     const { me } = session;
     if (me.stage === "age") return <Age onMe={setMe} />;
     if (me.stage === "refused") return <Refused onLogOut={logOut} />;
-    if (me.stage === "username") return <Username candidate={me.candidate} onMe={setMe} />;
+    if (me.stage === "username") return <Username candidate={me.candidate} onMe={(next) => { setJustJoined(true); setMe(next); }} />;
+    if (justJoined) {
+      return <FindMe onSkip={() => setJustJoined(false)} onMe={(next) => {
+        setMe(next);
+        setJustJoined(false);
+        showToast("We're checking your name");
+      }} />;
+    }
 
     const chat = chatId ? chats?.find((c) => c.id === chatId) : undefined;
     const goToChat = (id: string) => { loadChats(); location.hash = `/chats/${id}`; };

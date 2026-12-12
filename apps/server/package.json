@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "DEV_TOOLS=1 SKIP_LOGIN_CODE=${SKIP_LOGIN_CODE:-1} node --watch src/main.ts",
+    "dev": "DEV_TOOLS=1 SKIP_LOGIN_CODE=${SKIP_LOGIN_CODE:-1} CROWD_MINIMUM=${CROWD_MINIMUM:-2} node --watch src/main.ts",
     "start": "node src/main.ts",
     "test": "node --test --test-concurrency=1 --test-timeout=60000 'test/*.test.ts'",
     "typecheck": "tsc -p ."

@@ -114,7 +114,7 @@ export function registerDevTools(
     await finishVerification(sql, ben, true);
     await updateProfile(sql, ben, { about: "Repairs old radios", searchable: false, showDistance: false });
     await setStatus(sql, ben, "Anyone for a game of chess?");
-    await requestVerification(sql, chloe, TEST_ACCOUNTS[2].name);
+    await requestVerification(sql, chloe, TEST_ACCOUNTS[2].name, { about: "Grows prize tomatoes", searchable: true });
 
     /** Starts an accepted chat and plays the lines in turn, beginning with the person who wrote first. */
     async function talk(from: string, to: string, minutesAgo: number, found: "nearby" | "search", [first, ...rest]: [string, ...string[]]) {

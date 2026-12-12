@@ -84,7 +84,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
       adult: boolean; refused: boolean; candidate_name: string | null; name: string | null;
       changeable_at: Date | null; visible_from: Date | null; status: string | null;
       profile_state: "pending" | "declined" | "verified" | null;
-      real_name: string; about: string; photo: Buffer | null; searchable: boolean; show_distance: boolean;
+      real_name: string; about: string; photo: Buffer | null; searchable: boolean; show_distance: boolean; search_when_verified: boolean;
     }[]
   >`
     select a.adult_declared_at is not null as adult,
@@ -93,7 +93,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
       al.created_at + make_interval(hours => ${rules.usernameChangeHours}) as changeable_at,
       case when al.visible_from > now() then al.visible_from end as visible_from,
       case when p.status_expires_at > now() then p.status end as status,
-      pr.state as profile_state, pr.real_name, pr.about, pr.photo, pr.searchable, pr.show_distance
+      pr.state as profile_state, pr.real_name, pr.about, pr.photo, pr.searchable, pr.show_distance, pr.search_when_verified
     from identity.accounts a
     left join identity.profiles pr on pr.account_id = a.id
     left join identity.aliases al on al.account_id = a.id and al.kind = 'nearby' and al.retired_at is null
@@ -106,7 +106,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
   const profile: Profile = !row.profile_state
     ? { state: "none" }
     : row.profile_state !== "verified"
-      ? { state: row.profile_state, name: row.real_name }
+      ? { state: row.profile_state, name: row.real_name, about: row.about, willBeFindable: row.search_when_verified }
       : { state: "verified", ...realPerson(row), searchable: row.searchable, showDistance: row.show_distance };
   return {
     stage: "ready",

@@ -23,9 +23,19 @@ export const config = {
   skipLoginCode: !production && process.env.SKIP_LOGIN_CODE === "1",
 };
 
+/**
+ * Other people needed nearby before the list is shown. With only a few it's easy to work out who's
+ * who, so a lower number is for testing only and is ignored in production.
+ */
+function crowdMinimum(): number {
+  const agreed = 20;
+  const testing = Number(process.env.CROWD_MINIMUM);
+  return !production && Number.isInteger(testing) && testing >= 1 ? testing : agreed;
+}
+
 /** Product rules from docs/spec.md. All of these are starting guesses to tune with real usage. */
 export const rules = {
-  crowdMinimum: 20,
+  crowdMinimum: crowdMinimum(),
   maxRings: 11,
   ringKm: 0.92,
   listMaximum: 200,

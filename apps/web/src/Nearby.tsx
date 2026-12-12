@@ -82,7 +82,7 @@ export function Nearby({ me, onMe, place, locate, refresh, goToChat }: {
       <section className="pane nearby">
         <div className="sky"><h1>See who's nearby</h1><Meadow names={[me.username]} /></div>
         <div className="empty">
-          <p>We need your location while the app is open. It's rounded to an area about 1 km across before it leaves your phone, and nobody sees how far away you are.</p>
+          <p>We need your location while the app is open. It's rounded to an area about 1 km across before it leaves your phone, and this list never shows how far away anyone is.</p>
           {blocked && <p className="problem" role="alert">Location is turned off for this site. Allow it in your browser's site settings, then try again.</p>}
           {place.state === "failed" && <p className="problem" role="alert">Your browser couldn't find your location. Check that location is on for your device, then try again.</p>}
           <button className="main" disabled={place.state === "asking"} onClick={locate}>
@@ -106,7 +106,7 @@ export function Nearby({ me, onMe, place, locate, refresh, goToChat }: {
       )}
       {list && !list.enough && (
         <div className="empty">
-          <p>We show the list once there are 20 people within 10 km. With fewer, it would be too easy to work out who's who.</p>
+          <p>We show the list once there are {list.needed} other people within 10 km. With fewer, it would be too easy to work out who's who.</p>
           <p>Keep this open and the list will appear when there are enough people.</p>
         </div>
       )}

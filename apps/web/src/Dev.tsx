@@ -24,7 +24,7 @@ export function Dev({ cell, pretend, signedIn, pending, onChanged }: { cell: str
     location.hash = "/nearby";
     location.reload();
   });
-  if (!open) return <button className="dev-toggle" onClick={() => setOpen(true)}>Dev tools</button>;
+  if (!open) return <button className="dev-toggle" onClick={() => setOpen(true)}>{pending ? "Dev tools: approve name" : "Dev tools"}</button>;
   return (
     <aside className="dev" aria-label="Developer tools">
       <header><strong>Dev tools</strong><button onClick={() => setOpen(false)}>Close</button></header>
