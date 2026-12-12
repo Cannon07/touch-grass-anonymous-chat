@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { TEST_ACCOUNTS, TEST_PLACE } from "@touch-grass/shared";
 import { api } from "./api.ts";
 import { toCell } from "./location.ts";
 import { Problem, useAction } from "./ui.tsx";
 
 const places = {
-  "London, Hyde Park": [51.5073, -0.1657],
+  "London, Hyde Park": TEST_PLACE,
   "New York, Bryant Park": [40.7536, -73.9832],
   "Bengaluru, Cubbon Park": [12.9763, 77.5929],
 } as const;
@@ -14,11 +15,27 @@ export function Dev({ cell, pretend, signedIn, pending, onChanged }: { cell: str
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [count, setCount] = useState(40);
+  const [loaded, setLoaded] = useState(false);
   const { busy, error, run } = useAction();
+  const signIn = (phone: string) => run(async () => {
+    await api.dev.signIn(phone);
+    pretend(toCell(...TEST_PLACE));
+    // Start clean, so nothing from the previous person stays on screen.
+    location.hash = "/nearby";
+    location.reload();
+  });
   if (!open) return <button className="dev-toggle" onClick={() => setOpen(true)}>Dev tools</button>;
   return (
     <aside className="dev" aria-label="Developer tools">
       <header><strong>Dev tools</strong><button onClick={() => setOpen(false)}>Close</button></header>
+      <div>
+        <button disabled={busy} onClick={() => run(async () => { setLoaded(false); await api.dev.testData(); setLoaded(true); })}>Load test data</button>
+        {busy ? "Working" : loaded && <span role="status">Loaded. Sign in below.</span>}
+      </div>
+      <div>
+        Sign in as
+        {TEST_ACCOUNTS.map((t) => <button key={t.phone} disabled={busy} title={t.about} onClick={() => signIn(t.phone)}>{t.name}</button>)}
+      </div>
       <div>
         <button disabled={busy} onClick={() => run(async () => setCode((await api.dev.code()).code ?? "none sent yet"))}>Show last login code</button>
         {code && <output>{code}</output>}
@@ -43,7 +60,7 @@ export function Dev({ cell, pretend, signedIn, pending, onChanged }: { cell: str
           <button disabled={busy} onClick={() => run(async () => { await api.dev.verify(false); onChanged(); })}>Decline</button>
         </div>}
         <p>Fake people to search for: Priya Sharma, Priya Nair, Tom Okafor.</p>
-        <p>To be two people at once, open <a href="http://bob.localhost:5190" target="_blank" rel="noreferrer">bob.localhost:5190</a> and sign in with another number.</p>
+        <p>To be two people at once, open <a href="http://bob.localhost:5190" target="_blank" rel="noreferrer">bob.localhost:5190</a> and sign in as someone else.</p>
       </>}
       <Problem text={error} />
     </aside>

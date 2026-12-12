@@ -33,14 +33,34 @@ Login codes are off in development, so entering a number signs you straight in. 
 `SKIP_LOGIN_CODE=0 pnpm dev`. The code then appears in the terminal, or under **Dev tools** in the app.
 Codes can't be turned off in production.
 
-The nearby list stays empty until there are 20 other people around. To fill it, open **Dev tools**,
-pick a place, then add fake users. They accept requests and reply.
+## Test data
 
-Some fake users can be found by name: search for Priya, Tom or Marta. To try being found yourself,
-verify a name under **You**, approve it in **Dev tools**, and turn on search.
+Open **Dev tools**, press **Load test data**, then pick someone to sign in as. Loading again resets
+these accounts and the fake users, and leaves any other accounts alone.
 
-To be two people at once, use <http://alice.localhost:5190> and <http://bob.localhost:5190>. Each has
-its own sign-in.
+| Account | Phone | Good for trying |
+|---|---|---|
+| Alice Moreau | `+44 7700 900001` | Everything below. Has one chat in each state |
+| Ben Achebe | `+44 7700 900002` | Chatting live with Alice, revealing, offering to swap names |
+| Chloe Tan | `+44 7700 900003` | Approving or declining a name check, in **Dev tools** |
+| Any other number | | Signing up from the start |
+
+There are also 45 fake users in Hyde Park. They accept requests, reply and accept name swaps.
+
+Things to try as Alice:
+
+- **Nearby:** write to someone, set a status, change username, block someone.
+- **Search:** look for Priya (there are two), Tom or Marta.
+- **Chats:** answer a request from someone nearby, and one from someone who searched for Alice. Accept
+  an offer to swap names. See a chat where the other person has revealed who they are, and one still
+  waiting for an answer.
+- **You:** add a photo, or turn search and distance on and off.
+
+To be two people at once, sign in as Alice at <http://alice.localhost:5190> and as Ben at
+<http://bob.localhost:5190>. They already have a chat open.
+
+With your own account, the nearby list stays empty until there are 20 other people around. Pick a
+place in **Dev tools** to join the fake users there.
 
 ## Check it
 

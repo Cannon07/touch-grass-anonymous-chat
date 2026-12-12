@@ -125,6 +125,15 @@ export type ServerEvent =
   | { type: "message"; chatId: string; message: Message }
   | { type: "removed"; chatId: string };
 
+/** Ready-made accounts for trying the app out. They exist only where developer tools are on. */
+export const TEST_ACCOUNTS = [
+  { phone: "+447700900001", name: "Alice Moreau", about: "Has chats in every state" },
+  { phone: "+447700900002", name: "Ben Achebe", about: "Verified, and chatting with Alice" },
+  { phone: "+447700900003", name: "Chloe Tan", about: "Waiting for a name check" },
+] as const;
+/** Where they are: Hyde Park, London. */
+export const TEST_PLACE = [51.5073, -0.1657] as const;
+
 export interface ApiError {
   error: string;
   message: string;

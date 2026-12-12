@@ -57,6 +57,8 @@ export const api = {
   report: (t: Target, reason: ReportReason, note: string) => post(`/${t.kind}/${t.id}/report`, { reason, note }),
   dev: {
     code: () => call<{ code: string | null }>("GET", "/dev/code"),
+    testData: () => post("/dev/test-data"),
+    signIn: (phone: string) => post("/dev/sign-in", { phone }),
     people: (cell: string, count: number) => post("/dev/people", { cell, count }),
     request: (from: "nearby" | "search") => post("/dev/request", { from }),
     verify: (approve: boolean) => post("/dev/verify", { approve }),
