@@ -1,0 +1,178 @@
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import type { Me } from "@touch-grass/shared";
+import { config, rules } from "./config.ts";
+import type { Db, Sql } from "./db.ts";
+import { UserError } from "./errors.ts";
+import { randomName } from "./names.ts";
+
+const hash = (kind: string, value: string) => createHmac("sha256", config.hashSecret).update(`${kind}:${value}`).digest();
+
+export function normalisePhone(input: string): string {
+  const phone = input.replace(/[\s().-]/g, "");
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    throw new UserError(422, "phone", "Enter your full number with the country code, for example +44 7700 900123.");
+  }
+  return phone;
+}
+
+export async function requestCode(sql: Sql, phone: string): Promise<string> {
+  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const key = hash("phone", phone);
+  // One statement, so parallel requests can't each slip under the limit.
+  const rows = await sql`
+    insert into identity.login_codes as c (phone_hmac, code_hash, expires_at)
+    values (${key}, ${hash("code", phone + code)}, now() + make_interval(mins => ${rules.codeMinutes}))
+    on conflict (phone_hmac) do update set
+      code_hash = excluded.code_hash,
+      expires_at = excluded.expires_at,
+      attempts = 0,
+      sent_at = now(),
+      window_started_at = case when c.window_started_at < now() - interval '1 hour' then now() else c.window_started_at end,
+      sent_in_window = case when c.window_started_at < now() - interval '1 hour' then 1 else c.sent_in_window + 1 end
+    where c.window_started_at < now() - interval '1 hour' or c.sent_in_window < ${rules.codesPerHour}
+    returning 1`;
+  if (rows.length === 0) throw new UserError(429, "too_many_codes", "That's too many codes for this number. Try again in an hour.");
+  return code;
+}
+
+/** Checks the code and returns a session token, creating the account on first login. */
+export async function verifyCode(sql: Sql, phone: string, code: string): Promise<string> {
+  const key = hash("phone", phone);
+  const [row] = await sql<{ code_hash: Buffer }[]>`
+    update identity.login_codes set attempts = attempts + 1
+    where phone_hmac = ${key} and expires_at > now() and attempts < ${rules.codeAttempts}
+    returning code_hash`;
+  if (!row || !timingSafeEqual(row.code_hash, hash("code", phone + code))) {
+    throw new UserError(401, "wrong_code", "That code is wrong or has expired. Check it, or ask for a new one.");
+  }
+  // Expire rather than delete, so logging in doesn't reset the hourly limit.
+  await sql`update identity.login_codes set expires_at = now() where phone_hmac = ${key}`;
+  const [account] = await sql<{ id: string }[]>`
+    insert into identity.accounts (phone_hmac) values (${key})
+    on conflict (phone_hmac) do update set phone_hmac = excluded.phone_hmac returning id`;
+  return createSession(sql, account!.id);
+}
+
+export async function createSession(sql: Sql, accountId: string): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await sql`insert into identity.sessions (token_hash, account_id, expires_at)
+    values (${hash("session", token)}, ${accountId}, now() + make_interval(days => ${rules.sessionDays}))`;
+  return token;
+}
+
+export async function accountForToken(sql: Sql, token: string | undefined): Promise<string | null> {
+  if (!token) return null;
+  const [row] = await sql<{ account_id: string }[]>`
+    select account_id from identity.sessions where token_hash = ${hash("session", token)} and expires_at > now()`;
+  return row?.account_id ?? null;
+}
+
+export async function endSession(sql: Sql, token: string): Promise<void> {
+  await sql`delete from identity.sessions where token_hash = ${hash("session", token)}`;
+}
+
+export async function getMe(sql: Sql, accountId: string): Promise<Me> {
+  const devTools = config.devTools;
+  const [row] = await sql<
+    {
+      adult: boolean; refused: boolean; candidate_name: string | null; name: string | null;
+      changeable_at: Date | null; visible_from: Date | null; status: string | null;
+    }[]
+  >`
+    select a.adult_declared_at is not null as adult,
+      coalesce(a.refused_until > current_date, false) as refused,
+      a.candidate_name, al.name,
+      al.created_at + make_interval(hours => ${rules.usernameChangeHours}) as changeable_at,
+      case when al.visible_from > now() then al.visible_from end as visible_from,
+      case when p.status_expires_at > now() then p.status end as status
+    from identity.accounts a
+    left join identity.aliases al on al.account_id = a.id and al.retired_at is null
+    left join nearby.presence p on p.alias_id = al.id
+    where a.id = ${accountId}`;
+  if (!row) throw new UserError(401, "signed_out", "Sign in to continue.");
+  if (row.refused) return { stage: "refused", devTools };
+  if (!row.adult) return { stage: "age", devTools };
+  if (!row.name) return { stage: "username", candidate: row.candidate_name ?? (await shuffleName(sql, accountId)), devTools };
+  return {
+    stage: "ready",
+    username: row.name,
+    status: row.status,
+    changeableAt: row.changeable_at!.toISOString(),
+    visibleFrom: row.visible_from?.toISOString() ?? null,
+    devTools,
+  };
+}
+
+/** The 18th birthday of someone born on this date, as YYYY-MM-DD. */
+export function adultOn(birthDate: string): string {
+  const [y, m, d] = birthDate.split("-").map(Number) as [number, number, number];
+  // Date.UTC rolls 29 February over to 1 March in years that aren't leap years.
+  return new Date(Date.UTC(y + 18, m - 1, d)).toISOString().slice(0, 10);
+}
+
+export async function declareAge(sql: Sql, accountId: string, birthDate: string): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10);
+  const real = !Number.isNaN(Date.parse(birthDate)) && new Date(birthDate).toISOString().slice(0, 10) === birthDate;
+  if (!real || birthDate > today || birthDate < "1900-01-01") {
+    throw new UserError(422, "birth_date", "Enter your real date of birth.");
+  }
+  const adult = adultOn(birthDate);
+  if (adult > today) {
+    // Remembered, so that going back and typing an earlier year doesn't work.
+    await sql`update identity.accounts set refused_until = ${adult} where id = ${accountId} and adult_declared_at is null`;
+    return;
+  }
+  await sql`
+    update identity.accounts set adult_declared_at = now(), terms_accepted_at = now()
+    where id = ${accountId} and adult_declared_at is null and (refused_until is null or refused_until <= current_date)`;
+}
+
+export async function shuffleName(db: Db, accountId: string): Promise<string> {
+  for (;;) {
+    const name = randomName();
+    const free = await db`
+      update identity.accounts set candidate_name = ${name}
+      where id = ${accountId} and not exists (select 1 from identity.aliases where name = ${name}) returning 1`;
+    if (free.length > 0) return name;
+  }
+}
+
+/** Takes the shuffled name. The name comes from our own record, so nobody can submit their own. */
+export async function takeName(sql: Sql, accountId: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    const [account] = await tx<{ candidate_name: string | null; adult: boolean }[]>`
+      select candidate_name, adult_declared_at is not null as adult from identity.accounts where id = ${accountId} for update`;
+    if (!account?.adult) throw new UserError(403, "not_ready", "Finish signing up first.");
+    const name = account.candidate_name;
+    if (!name) throw new UserError(409, "no_candidate", "Shuffle a username first.");
+    const [current] = await tx<{ id: string; locked: boolean }[]>`
+      select id, created_at > now() - make_interval(hours => ${rules.usernameChangeHours}) as locked
+      from identity.aliases where account_id = ${accountId} and retired_at is null`;
+    if (current?.locked) throw new UserError(429, "too_soon", "You can change your username once a day.");
+    let wait = 0;
+    if (current) {
+      // Status belongs to the username, so it goes too. Carrying it over would link the two names.
+      await tx`update identity.aliases set retired_at = now() where id = ${current.id}`;
+      await tx`delete from nearby.presence where alias_id = ${current.id}`;
+      wait = randomInt(rules.reappearMinutes.min * 60, rules.reappearMinutes.max * 60 + 1);
+    }
+    const taken = await tx`
+      insert into identity.aliases (account_id, name, visible_from)
+      values (${accountId}, ${name}, now() + make_interval(secs => ${wait}))
+      on conflict (name) do nothing returning 1`;
+    if (taken.length === 0) throw new UserError(409, "name_taken", "Someone just took that one. Shuffle again.");
+    await tx`update identity.accounts set candidate_name = null where id = ${accountId}`;
+  });
+}
+
+export interface Alias {
+  id: string;
+  name: string;
+}
+
+export async function currentAlias(db: Db, accountId: string): Promise<Alias> {
+  const [alias] = await db<Alias[]>`
+    select id, name from identity.aliases where account_id = ${accountId} and retired_at is null`;
+  if (!alias) throw new UserError(403, "not_ready", "Finish signing up first.");
+  return alias;
+}
