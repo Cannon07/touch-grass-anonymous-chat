@@ -459,7 +459,7 @@ input:-webkit-autofill {
 }
 .conversation > header > div { flex: 1; min-width: 0; display: grid; gap: 0.05rem; }
 .conversation > header h1 { font-size: 1.1rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.conversation > header span { font-size: 0.82rem; color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.conversation > header > div > span { font-size: 0.82rem; color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .identity-bar {
   display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
   padding: 0.62rem max(1rem, calc((100% - 46rem) / 2));
@@ -625,7 +625,7 @@ dialog::backdrop { background: rgb(8 8 11 / 0.62); backdrop-filter: blur(6px); }
 }
 
 /* Chat options: Telegram-style dropdown from the ⋮ button, not a popup */
-.chat-menu-wrap { position: relative; flex: none; margin-left: auto; display: inline-flex; }
+.chat-menu-wrap { position: relative; flex: none; margin-left: auto; display: inline-flex; overflow: visible; }
 .chat-menu-backdrop { position: fixed; inset: 0; z-index: 60; }
 .chat-menu {
   position: absolute; top: calc(100% + 0.45rem); right: 0; z-index: 61;
