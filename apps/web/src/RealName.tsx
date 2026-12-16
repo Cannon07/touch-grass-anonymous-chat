@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ABOUT_MAX, HANDLE_MAX, HANDLE_MIN, REAL_NAME_MAX, type Me, type Profile } from "@touch-grass/shared";
 import { api, Failure } from "./api.ts";
-import { Face, toSmallJpeg } from "./Face.tsx";
+import { toSmallJpeg } from "./Face.tsx";
 import { Problem, useAction, useToast } from "./ui.tsx";
 
 const cleanHandleInput = (value: string) =>
@@ -34,7 +34,7 @@ function FallbackProfile({ onMe }: { onMe: (me: Me) => void }) {
       </label>
       <label className="check">
         <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
-        <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in You.</small></span>
+        <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in Settings.</small></span>
       </label>
       <Problem text={error} />
       <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN}>Save profile</button>
@@ -99,14 +99,6 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
 
   return (
     <div className="real">
-      <div className="person">
-        <Face person={profile} size={72} />
-        <div>
-          <h3>{profile.name}</h3>
-          {profile.handle && <p className="hint">@{profile.handle}</p>}
-          {profile.about && <p className="hint">{profile.about}</p>}
-        </div>
-      </div>
       <div className="row">
         <button className="second small" disabled={busy} onClick={() => file.current!.click()}>{profile.photo ? "Change photo" : "Add photo"}</button>
         {profile.photo && <button className="quiet" disabled={busy} onClick={() => run(async () => onMe(await api.setPhoto(null)))}>Remove photo</button>}
@@ -139,16 +131,39 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
         )}
       </form>
       <Problem text={error} />
+    </div>
+  );
+}
+
+/** Privacy switches, saved immediately through the same profile update. */
+export function PrivacyToggles({ profile, onMe }: { profile: Extract<Profile, { state: "verified" }>; onMe: (me: Me) => void }) {
+  const toast = useToast();
+  const { busy, error, run } = useAction();
+  const save = (change: Partial<{ searchable: boolean; showDistance: boolean }>, done: string) =>
+    run(async () => {
+      onMe(await api.updateProfile({
+        name: profile.name,
+        ...(profile.handle ? { handle: profile.handle } : {}),
+        about: profile.about,
+        searchable: profile.searchable,
+        showDistance: profile.showDistance,
+        ...change,
+      }));
+      toast(done);
+    });
+  return (
+    <div className="privacy-toggles">
       <label className="check">
-        <input type="checkbox" role="switch" disabled={busy} checked={profile.searchable}
-          onChange={(e) => save({ searchable: e.target.checked }, e.target.checked ? "Friends can find you by name or number" : "Hidden from name search")} />
-        <span>Let people find me by name or phone number<small>They can send you one anonymous message. You only learn who it is if they tell you.</small></span>
+      <input type="checkbox" role="switch" disabled={busy} checked={profile.searchable}
+      onChange={(e) => save({ searchable: e.target.checked }, e.target.checked ? "Friends can find you by name or number" : "Hidden from name search")} />
+      <span>Let people find me by name or phone number<small>They can send you one anonymous message. You only learn who it is if they tell you.</small></span>
       </label>
       <label className="check">
-        <input type="checkbox" role="switch" disabled={busy || !profile.searchable} checked={profile.showDistance}
-          onChange={(e) => save({ showDistance: e.target.checked }, e.target.checked ? "Rough distance is now shown" : "Distance is hidden")} />
-        <span>Show roughly how far away I am<small>Anyone who looks you up sees "Same city" or "Different city" while you're active.</small></span>
+      <input type="checkbox" role="switch" disabled={busy || !profile.searchable} checked={profile.showDistance}
+      onChange={(e) => save({ showDistance: e.target.checked }, e.target.checked ? "Rough distance is now shown" : "Distance is hidden")} />
+      <span>Show roughly how far away I am<small>Anyone who looks you up sees "Same city" or "Different city" while you're active.</small></span>
       </label>
+      <Problem text={error} />
     </div>
   );
 }

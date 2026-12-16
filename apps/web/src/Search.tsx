@@ -36,7 +36,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
       await navigator.clipboard.writeText(shareUrl);
       toast("Your link copied — send it to invite them");
     } catch {
-      toast("Copy your link from You to invite them");
+      toast("Copy your link from Settings to invite them");
     }
   };
 

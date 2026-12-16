@@ -254,7 +254,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
         </label>
         <label className="check">
           <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
-          <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in You.</small></span>
+          <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in Settings.</small></span>
         </label>
         <Problem text={error} />
         <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN || currentCheck?.available === false}>Continue</button>

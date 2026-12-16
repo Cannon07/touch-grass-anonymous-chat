@@ -1,15 +1,35 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Me } from "@touch-grass/shared";
-import { LogoMark } from "./Identity.tsx";
-import { Dialog } from "./ui.tsx";
-import { RealName } from "./RealName.tsx";
-import { useToast } from "./ui.tsx";
+import { Face } from "./Face.tsx";
+import {
+  AnonymousAvatar, ChevronIcon, EyeOffIcon, InfoIcon, LinkIcon, LogoMark, LogoutIcon, MoonIcon, ShieldIcon, UserIcon,
+} from "./Identity.tsx";
+import { PrivacyToggles, RealName } from "./RealName.tsx";
+import { Dialog, useToast } from "./ui.tsx";
 
-export function You({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "ready" }>; onMe: (me: Me) => void; onLogOut: () => void }) {
+/** One Telegram-style settings row: icon chip, label, optional value/chevron. */
+function Row({ icon, label, sub, value, tone }: {
+  icon: ReactNode; label: string; sub?: string; value?: string; tone?: "anon" | "reveal";
+}) {
+  return (
+    <div className="settings-row">
+      <span className={tone ? `settings-chip ${tone}` : "settings-chip"} aria-hidden="true">{icon}</span>
+      <span className="settings-row-text">
+        <span>{label}</span>
+        {sub && <small>{sub}</small>}
+      </span>
+      {value && <span className="settings-value">{value}</span>}
+      <span className="settings-chevron" aria-hidden="true"><ChevronIcon /></span>
+    </div>
+  );
+}
+
+export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "ready" }>; onMe: (me: Me) => void; onLogOut: () => void }) {
   const toast = useToast();
   const [confirmOut, setConfirmOut] = useState(false);
   const shareUrl = `${location.origin}/#/to/${me.linkId}`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const verified = me.profile.state === "verified" ? me.profile : null;
 
   const copyLink = async () => {
     try {
@@ -33,31 +53,77 @@ export function You({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "ready" }
   };
 
   return (
-    <section className="pane you">
-      <h1 className="wordmark"><LogoMark size={34} /> You</h1>
-      <div className="share-card">
-        <h2>Your anonymous message link</h2>
-        <p className="hint">Put this in your bio or send it to anyone. They can write you an anonymous message without knowing your handle.</p>
-        <code className="share-url">{shareUrl}</code>
-        {me.profile.state === "verified" && !me.profile.handle && (
-          <p className="hint">Set a username below to turn this into a short link (like {location.host}/#/to/yourname).</p>
-        )}
-        <div className="row">
-          <button type="button" className="main small" onClick={() => void copyLink()}>Copy link</button>
-          {canShare && <button type="button" className="second small" onClick={() => void shareLink()}>Share</button>}
+    <section className="pane settings">
+      <div className="pane-head">
+        <h1>Settings</h1>
+      </div>
+
+      <div className="settings-profile">
+        {verified ? <Face person={verified} size={68} /> : <AnonymousAvatar name={me.username} size={68} />}
+        <div>
+          <strong>{verified ? verified.name : me.username}</strong>
+          <span>{verified?.handle ? `@${verified.handle}` : `@${me.username}`}</span>
+          {(verified?.about || me.status) && <span>{verified?.about || me.status}</span>}
         </div>
       </div>
 
-      <h2 className="section-head">Your profile</h2>
-      <div className="card profile-card">
+      <h2 className="settings-head">Profile</h2>
+      <div className="settings-card settings-form">
         <RealName profile={me.profile} onMe={onMe} />
       </div>
 
-      <h2 className="section-head">Privacy &amp; safety</h2>
-      <div className="card privacy-card">
-        <p>When you write first to someone nearby or in your contacts, you stay anonymous until you choose to reveal yourself. We can trace an account if reported or required by law, and chats aren't end-to-end encrypted.</p>
-        <button className="second danger-text sign-out" onClick={() => setConfirmOut(true)}>Sign out</button>
+      <h2 className="settings-head">Your anonymous link</h2>
+      <div className="settings-card">
+        <Row icon={<LinkIcon />} label="Anonymous message link" sub="Anyone with this link can message you first. You'll see a made-up name, not theirs." tone="anon" />
+        <div className="settings-body">
+          <code className="share-url">{shareUrl}</code>
+          {verified && !verified.handle && (
+            <p className="hint">Set a username above to turn this into a short link (like {location.host}/#/to/yourname).</p>
+          )}
+          <div className="row">
+            <button type="button" className="main small" onClick={() => void copyLink()}>Copy link</button>
+            {canShare && <button type="button" className="second small" onClick={() => void shareLink()}>Share</button>}
+          </div>
+        </div>
       </div>
+
+      <h2 className="settings-head">Privacy</h2>
+      <div className="settings-card">
+        {verified
+          ? <div className="settings-body"><PrivacyToggles profile={verified} onMe={onMe} /></div>
+          : <Row icon={<UserIcon />} label="Add your name first" sub="Privacy switches appear once your profile is set up above." tone="anon" />}
+        <Row icon={<EyeOffIcon />} label="Anonymous until you reveal" sub="When you write first, they see a made-up name. Revealing is always your choice, and it can't be undone." tone="anon" />
+        <Row icon={<ShieldIcon />} label="Safety checks" sub="We can trace an account if reported or required by law. Chats aren't end-to-end encrypted, and we only open one if it's reported." />
+      </div>
+
+      <h2 className="settings-head">Appearance</h2>
+      <div className="settings-card">
+        <Row icon={<MoonIcon />} label="Theme" sub="Dark, always — anonymous stays frosted, reveal stays warm." value="Dark" tone="reveal" />
+      </div>
+
+      <h2 className="settings-head">Safety &amp; help</h2>
+      <div className="settings-card">
+        <Row icon={<ShieldIcon />} label="Report or block" sub="From any chat's options. They won't be told, and blocking can't be undone yet." />
+        <Row icon={<EyeOffIcon />} label="How reveal works" sub="Reveal tells one person who you are in that chat. Swapping names reveals you both at the same moment, only if you both agree." tone="anon" />
+        <Row icon={<InfoIcon />} label="Adults only" sub="Touch Grass is for people 18 or over. No threats, harassment, or sexual content involving anyone under 18." />
+      </div>
+
+      <h2 className="settings-head">About</h2>
+      <div className="settings-card">
+        <div className="settings-row">
+          <span className="settings-chip plain" aria-hidden="true"><LogoMark size={30} /></span>
+          <span className="settings-row-text">
+            <span>Touch Grass</span>
+            <small>Anonymous first. Reveal when ready.</small>
+          </span>
+        </div>
+      </div>
+
+      <button type="button" className="settings-signout" onClick={() => setConfirmOut(true)}>
+        <span className="settings-chip danger" aria-hidden="true"><LogoutIcon /></span>
+        <span>Sign out</span>
+      </button>
+
       {confirmOut && (
         <Dialog title="Sign out?" onClose={() => setConfirmOut(false)}>
           <p>You'll need a new code to sign back in. Your chats stay as they are.</p>

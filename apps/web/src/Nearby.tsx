@@ -96,7 +96,7 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
             : `We show the list once there are ${list.needed} other people around, so nobody can work out who is who.`}</p>
           <div className="row">
             <a className="main small" href="#/search">Message someone you know</a>
-            <a className="second small" href="#/you">Share your link</a>
+            <a className="second small" href="#/settings">Share your link</a>
           </div>
         </div>
       )}

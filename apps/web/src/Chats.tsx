@@ -30,10 +30,6 @@ export function ChatList({ chats, currentId }: { chats: Chat[] | null; currentId
   const rest = chats?.filter((c) => c.state !== "request") ?? [];
   return (
     <section className="pane chats">
-      <div className="pane-head">
-        <h1>Chats</h1>
-        <p className="hint">Anonymous first. Reveal when ready.</p>
-      </div>
       {chats === null && <div className="skeleton" aria-label="Loading chats"><span /><span /><span /></div>}
       {requests.length > 0 && <>
         <h2>Waiting for your answer</h2>

@@ -146,3 +146,23 @@ export const CloseIcon = () => (
 export const LinkIcon = () => (
   <svg {...iconProps} width={17} height={17}><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
 );
+
+export const MenuIcon = () => (
+  <svg {...iconProps}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+);
+export const LogoutIcon = () => (
+  <svg {...iconProps}><path d="M14 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7" /><path d="m11 15 3-3-3-3" /><path d="M14 12H4" /></svg>
+);
+
+export const GearIcon = () => (
+  <svg {...iconProps}><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" /></svg>
+);
+export const MoonIcon = () => (
+  <svg {...iconProps}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" /></svg>
+);
+export const ChevronIcon = () => (
+  <svg {...iconProps} width={17} height={17}><path d="m9.5 5.5 6 6.5-6 6.5" /></svg>
+);
+export const InfoIcon = () => (
+  <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><circle cx="12" cy="8" r="0.6" fill="currentColor" /></svg>
+);

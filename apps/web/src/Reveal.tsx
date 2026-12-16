@@ -17,8 +17,8 @@ export function Reveal({ step, chat, me, onClose, onDone }: { step: RevealStep; 
   if (profile.state !== "verified") {
     return (
       <Dialog title="Add your name first" onClose={onClose}>
-        <p>Add your name in You before revealing who you are in a chat.</p>
-        <a className="main" href="#/you">Go to You</a>
+        <p>Add your name in Settings before revealing who you are in a chat.</p>
+        <a className="main" href="#/settings">Go to Settings</a>
       </Dialog>
     );
   }
