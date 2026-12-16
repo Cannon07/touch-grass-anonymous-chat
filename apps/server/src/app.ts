@@ -12,7 +12,7 @@ import { registerDevTools } from "./dev.ts";
 import { UserError } from "./errors.ts";
 import { Hub } from "./hub.ts";
 import { getNearby, setStatus } from "./nearby.ts";
-import { requestVerification, setPhoto, updateProfile } from "./profiles.ts";
+import { finishVerification, requestVerification, setPhoto, updateProfile } from "./profiles.ts";
 import { search } from "./search.ts";
 
 const SESSION = "tg_session";
@@ -165,6 +165,7 @@ export async function buildApp(sql: Sql, options: Options) {
       name: z.string().max(REAL_NAME_MAX), about: z.string().max(ABOUT_MAX).default(""), searchable: z.boolean().default(false),
     }).parse(req.body);
     await requestVerification(sql, account, name, extra);
+    if (options.devTools ?? config.devTools) await finishVerification(sql, account, true);
     return accounts.getMe(sql, account);
   });
   app.put("/api/me/profile", async (req) => {

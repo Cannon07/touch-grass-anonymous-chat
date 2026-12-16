@@ -25,7 +25,7 @@ type Session = { state: "loading" } | { state: "out" } | { state: "failed"; why:
 export function App() {
   const [session, setSession] = useState<Session>({ state: "loading" });
   const [chats, setChats] = useState<Chat[] | null>(null);
-  const [refresh, setRefresh] = useState(0);
+  const [refresh] = useState(0);
   const [toast, setToast] = useState<{ text: string } | null>(null);
   const [tab, chatId] = useHash();
   const [justJoined, setJustJoined] = useState(false);
@@ -87,7 +87,7 @@ export function App() {
       return <FindMe onSkip={() => setJustJoined(false)} onMe={(next) => {
         setMe(next);
         setJustJoined(false);
-        showToast("We're checking your name");
+        showToast(next.stage === "ready" && next.profile.state === "verified" ? "Name verified" : "We're checking your name");
       }} />;
     }
 
@@ -119,14 +119,11 @@ export function App() {
   }
 
   const devTools = session.state === "in" ? session.me.devTools : import.meta.env.DEV || location.hostname.endsWith(".deployinn.com");
-  const city = session.state === "in" && session.me.stage === "ready" ? session.me.city : null;
   return (
     <Toast value={showToast}>
       {screen()}
       <div className="toast" role="status">{toast && <span>{toast.text}</span>}</div>
-      {devTools && <Dev city={city} onCity={setMe} signedIn={ready}
-        pending={session.state === "in" && session.me.stage === "ready" && session.me.profile.state === "pending"}
-        onChanged={() => { setRefresh((n) => n + 1); loadMe(); }} />}
+      {devTools && <Dev />}
     </Toast>
   );
 }

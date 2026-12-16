@@ -81,15 +81,13 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
       <div className="sky">
         {list?.enough && list.scope === "city" && <h1>{list.total} {list.total === 1 ? "person" : "people"} in {list.city}</h1>}
         {list?.enough && list.scope === "anywhere" && <h1>{list.total} {list.total === 1 ? "person" : "people"} around</h1>}
-        {list && !list.enough && <h1>{list.needed <= 1 ? `Nobody in ${list.city} or elsewhere yet` : `Not enough people in ${list.city} yet`}</h1>}
+        {list && !list.enough && <h1>People in {list.city}</h1>}
         {!list && <h1>People in {me.city}</h1>}
         <Meadow names={list?.enough ? list.people.map((p) => p.name) : [me.username]} />
       </div>
       <Status me={me} onMe={onMe} />
       <div className="note row">
-        <span>{list?.enough && list.scope === "anywhere"
-          ? <>Nobody in <strong>{me.city}</strong> yet · showing other cities</>
-          : <>In <strong>{me.city}</strong></>}</span>
+        <span>In <strong>{me.city}</strong></span>
         <button type="button" className="quiet" onClick={() => setChangingCity(true)}>Change city</button>
       </div>
       <Problem text={error} />
