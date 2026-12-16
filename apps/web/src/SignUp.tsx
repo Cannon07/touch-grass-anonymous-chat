@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ABOUT_MAX, HANDLE_MAX, HANDLE_MIN, REAL_NAME_MAX, type Me } from "@touch-grass/shared";
 import { api } from "./api.ts";
-import { Wordmark } from "./Identity.tsx";
+import { EyeOffIcon, LogoMark, Wordmark } from "./Identity.tsx";
 import { detectCitySilently } from "./location.ts";
-import { Problem, useAction } from "./ui.tsx";
+import { Dialog, Problem, useAction } from "./ui.tsx";
 
 const Page = ({ children }: { children: ReactNode }) => (
   <main className="signup">
@@ -12,6 +12,50 @@ const Page = ({ children }: { children: ReactNode }) => (
   </main>
 );
 
+/** The landing page: pitch on the left, sign-in card on the right (stacked on phones). */
+function Landing({ children }: { children: ReactNode }) {
+  const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
+  return (
+    <main className="landing">
+      <section className="landing-copy">
+        <LogoMark size={52} />
+        <h1>Say it first.<br />Reveal when you're ready.</h1>
+        <p className="lede">Message someone you know — a friend, a colleague, someone from the meetup. They see a made-up name. You decide if they ever learn yours.</p>
+        <ol className="steps">
+          <li><b>01</b><span><strong>Find someone</strong> — nearby, or by name</span></li>
+          <li><b>02</b><span><strong>Send one message</strong> — anonymously, with consent</span></li>
+          <li><b>03</b><span><strong>Reveal</strong> — only if and when you want to</span></li>
+        </ol>
+      </section>
+      <section className="landing-side">
+        <div className="landing-card">
+          {children}
+          <p className="legal">By continuing you agree to our{" "}
+            <button type="button" onClick={() => setLegal("terms")}>Terms</button> and{" "}
+            <button type="button" onClick={() => setLegal("privacy")}>Privacy Policy</button>.
+          </p>
+        </div>
+      </section>
+      {legal && (
+        <Dialog title={legal === "terms" ? "Terms" : "Privacy Policy"} onClose={() => setLegal(null)}>
+          {legal === "terms" ? (
+            <>
+              <p>Touch Grass is for adults only. No threats, harassment, or sexual content involving anyone under 18 — we remove people who do this.</p>
+              <p>When you message someone first, you stay anonymous to them unless you reveal yourself. We can still trace an account if reported or required by law.</p>
+            </>
+          ) : (
+            <>
+              <p>Your phone number is never shown to anyone. We use it to sign you in and match contacts privately.</p>
+              <p>Chats aren't end-to-end encrypted. We only open one if it's reported.</p>
+            </>
+          )}
+          <button className="main" onClick={() => setLegal(null)}>Got it</button>
+        </Dialog>
+      )}
+    </main>
+  );
+}
+
 export function SignIn({ onDone }: { onDone: () => void }) {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -19,52 +63,49 @@ export function SignIn({ onDone }: { onDone: () => void }) {
   const [resent, setResent] = useState(false);
   const { busy, error, run } = useAction();
 
+  // The card shows +91; a number typed with its own country code is used as-is.
+  const fullPhone = phone.trim().startsWith("+") ? phone.trim() : `+91${phone.replace(/[^0-9]/g, "")}`;
   if (!sent) {
     const submit = (e: FormEvent) => {
       e.preventDefault();
       void run(async () => {
-        const { signedIn } = await api.requestCode(phone);
+        const { signedIn } = await api.requestCode(fullPhone);
         if (signedIn) onDone();
         else setSent(true);
       });
     };
     return (
-      <Page>
-        <h1>Say it first. Reveal when you're ready.</h1>
-        <p className="lede">Message people nearby or anyone in your contacts anonymously. Nobody knows it's you unless you tell them.</p>
-        <ol className="steps">
-          <li><b>1</b><span><strong>Find someone</strong> — nearby, or by name and number.</span></li>
-          <li><b>2</b><span><strong>Message anonymously</strong> — they see a made-up name, not yours.</span></li>
-          <li><b>3</b><span><strong>Reveal when ready</strong> — only if and when you choose to.</span></li>
-        </ol>
+      <Landing>
+        <h2>Welcome</h2>
+        <p className="hint">We'll text you a code. Your number is never shown to anyone.</p>
         <form onSubmit={submit}>
-          <label className="field">
-            Phone number, with country code
-            <input type="tel" autoComplete="tel" placeholder="+91 98765 43210" required value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <label className="phone-field">
+            <span aria-hidden="true">+91</span>
+            <input type="tel" autoComplete="tel" aria-label="Phone number" placeholder="Phone number" required value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
           <Problem text={error} />
-          <button className="main" disabled={busy}>Text me a code</button>
+          <button className="main" disabled={busy || phone.replace(/[^0-9]/g, "").length < 7}>Continue</button>
         </form>
-        <p className="hint">Other people never see your number. We use it to sign you in and match contacts privately.</p>
-      </Page>
+        <p className="anon-note"><EyeOffIcon /><span>You'll appear as a made-up name like <strong>fleetraven499</strong> until you reveal yourself.</span></p>
+      </Landing>
     );
   }
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      await api.verifyCode(phone, code);
+      await api.verifyCode(fullPhone, code);
       onDone();
     });
   };
   const resend = () => void run(async () => {
-    const { signedIn } = await api.requestCode(phone);
+    const { signedIn } = await api.requestCode(fullPhone);
     if (signedIn) onDone();
     else setResent(true);
   });
   return (
-    <Page>
-      <h1>Enter your code</h1>
-      <p>We sent six digits to {phone}.</p>
+    <Landing>
+      <h2>Enter your code</h2>
+      <p className="hint">We sent six digits to {fullPhone}.</p>
       <form onSubmit={submit}>
         <label className="field">
           Code
@@ -72,13 +113,13 @@ export function SignIn({ onDone }: { onDone: () => void }) {
         </label>
         <Problem text={error} />
         <button className="main" disabled={busy}>Sign in</button>
-        {resent && <p className="hint" role="status">A new code is on its way to {phone}.</p>}
+        {resent && <p className="hint" role="status">A new code is on its way to {fullPhone}.</p>}
         <div className="row">
           <button type="button" className="quiet" disabled={busy} onClick={resend}>Resend code</button>
           <button type="button" className="quiet" onClick={() => { setSent(false); setCode(""); setResent(false); }}>Use a different number</button>
         </div>
       </form>
-    </Page>
+    </Landing>
   );
 }
 
