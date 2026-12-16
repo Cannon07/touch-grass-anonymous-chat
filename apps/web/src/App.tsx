@@ -3,9 +3,10 @@ import type { Chat, Me } from "@touch-grass/shared";
 import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
+import { detectCitySilently } from "./location.ts";
 import { Nearby } from "./Nearby.tsx";
-import { Search } from "./Search.tsx";
-import { Age, City, FindMe, Refused, SignIn, Username } from "./SignUp.tsx";
+import { Search, ToLinkDialog } from "./Search.tsx";
+import { Age, NameSetup, Refused, SignIn } from "./SignUp.tsx";
 import { Toast } from "./ui.tsx";
 import { You } from "./You.tsx";
 
@@ -27,8 +28,8 @@ export function App() {
   const [chats, setChats] = useState<Chat[] | null>(null);
   const [refresh] = useState(0);
   const [toast, setToast] = useState<{ text: string } | null>(null);
-  const [tab, chatId] = useHash();
-  const [justJoined, setJustJoined] = useState(false);
+  const [tab, subId] = useHash();
+  const citySynced = useRef(false);
 
   const setMe = useCallback((me: Me) => setSession({ state: "in", me }), []);
   const loadMe = useCallback(() => {
@@ -55,6 +56,16 @@ export function App() {
     return () => { unsubscribe(); disconnect(); };
   }, [ready, loadChats]);
 
+  // Silently fill in city from IP if server headers were masked on sign-up.
+  useEffect(() => {
+    if (session.state !== "in" || session.me.stage !== "ready") return;
+    if (session.me.city !== "Nearby" || citySynced.current) return;
+    citySynced.current = true;
+    detectCitySilently().then((city) => {
+      if (city) return api.setCity(city).then(setMe);
+    }).catch(() => {});
+  }, [session, setMe]);
+
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 4000);
@@ -65,6 +76,7 @@ export function App() {
   const logOut = () => {
     api.logOut().then(() => {
       setChats(null);
+      citySynced.current = false;
       location.hash = "";
       setSession({ state: "out" });
     }, (e) => showToast(explain(e)));
@@ -81,16 +93,10 @@ export function App() {
     const { me } = session;
     if (me.stage === "age") return <Age onMe={setMe} />;
     if (me.stage === "refused") return <Refused onLogOut={logOut} />;
-    if (me.stage === "username") return <Username candidate={me.candidate} onMe={setMe} />;
-    if (me.stage === "city") return <City onMe={(next) => { setJustJoined(true); setMe(next); }} />;
-    if (justJoined) {
-      return <FindMe onSkip={() => setJustJoined(false)} onMe={(next) => {
-        setMe(next);
-        setJustJoined(false);
-        showToast(next.stage === "ready" && next.profile.state === "verified" ? "Name verified" : "We're checking your name");
-      }} />;
-    }
+    if (me.stage === "name") return <NameSetup onMe={setMe} />;
 
+    const chatId = tab === "chats" ? subId : null;
+    const toLinkId = tab === "to" ? subId : null;
     const chat = chatId ? chats?.find((c) => c.id === chatId) : undefined;
     const goToChat = (id: string) => { loadChats(); location.hash = `/chats/${id}`; };
     const tabs = [["nearby", "Nearby"], ["search", "Search"], ["chats", "Chats"], ["you", "You"]] as const;
@@ -99,7 +105,7 @@ export function App() {
         <div className="side">
           {tab === "chats" ? <ChatList chats={chats} currentId={chatId} />
             : tab === "you" ? <You me={me} onMe={setMe} onLogOut={logOut} />
-            : tab === "search" ? <Search goToChat={goToChat} />
+            : tab === "search" ? <Search linkId={me.linkId} goToChat={goToChat} />
             : <Nearby me={me} onMe={setMe} refresh={refresh} goToChat={goToChat} />}
           <nav aria-label="Main">
             {tabs.map(([key, label]) => (
@@ -114,6 +120,7 @@ export function App() {
             : chatId && chats ? <div className="empty"><p>This chat is no longer available.</p><a className="second" href="#/chats">Back to chats</a></div>
             : <div className="empty placeholder"><p>Pick a chat to read it here.</p></div>}
         </div>
+        {toLinkId && <ToLinkDialog linkId={toLinkId} goToChat={goToChat} onClose={() => { location.hash = "/nearby"; }} />}
       </main>
     );
   }

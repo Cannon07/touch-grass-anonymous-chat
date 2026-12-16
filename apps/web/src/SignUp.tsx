@@ -1,9 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { CITY_MAX, type Me } from "@touch-grass/shared";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ABOUT_MAX, REAL_NAME_MAX, type Me } from "@touch-grass/shared";
 import { api } from "./api.ts";
-import { Grass, Meadow } from "./Grass.tsx";
-import { detectCityFromBrowser } from "./location.ts";
-import { NameForm } from "./RealName.tsx";
+import { Meadow } from "./Grass.tsx";
+import { detectCitySilently } from "./location.ts";
 import { Problem, useAction } from "./ui.tsx";
 
 const verge = ["mossyfox12", "shylark80", "dustyhare31", "luckywren77", "mellowowl45", "windytoad19", "quietelk62", "sunnymoth28", "boldvole93", "hazyibis50", "keenstoat14", "merrynewt66"];
@@ -33,16 +32,16 @@ export function SignIn({ onDone }: { onDone: () => void }) {
     return (
       <Page>
         <h1>Talk to whoever's around</h1>
-        <p>Chat with people near you under a made-up name. Nobody learns who you are unless you tell them.</p>
+        <p>Message people nearby or anyone in your contacts anonymously. Nobody knows it's you unless you tell them.</p>
         <form onSubmit={submit}>
           <label className="field">
             Phone number, with country code
-            <input type="tel" autoComplete="tel" placeholder="+44 7700 900123" required value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input type="tel" autoComplete="tel" placeholder="+91 98765 43210" required value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
           <Problem text={error} />
           <button className="main" disabled={busy}>Text me a code</button>
         </form>
-        <p className="hint">Other people never see your number. We use it to sign you in and to keep out people we've banned.</p>
+        <p className="hint">Other people never see your number. We use it to sign you in and match contacts privately.</p>
       </Page>
     );
   }
@@ -90,7 +89,7 @@ export function Age({ onMe }: { onMe: (me: Me) => void }) {
         <div className="rules">
           <h2>Before you join</h2>
           <ul>
-            <li>You're anonymous to other people, but not to us. We can link your username to your account if you're reported or the law requires it.</li>
+            <li>When you message someone first, you stay anonymous to them unless you reveal yourself. We can still trace an account if reported or required by law.</li>
             <li>Chats aren't end-to-end encrypted. We only open one if it's reported.</li>
             <li>No threats, harassment, or sexual content involving anyone under 18. We remove people who do this.</li>
           </ul>
@@ -114,103 +113,48 @@ export const Refused = ({ onLogOut }: { onLogOut: () => void }) => (
   </Page>
 );
 
-/** The shuffle control, used when joining and when changing username. */
-export function PickName({ first, label, onTaken }: { first: string | null; label: string; onTaken: (me: Me) => void }) {
-  const [name, setName] = useState(first);
-  const { busy, error, run } = useAction();
-  const shuffle = () => run(async () => setName((await api.shuffle()).candidate));
-  return (
-    <div className="pick">
-      {name && <div className="pick-name" aria-live="polite"><Grass name={name} size={84} /><strong>{name}</strong></div>}
-      <Problem text={error} />
-      <button type="button" className="second" disabled={busy} onClick={shuffle}>Shuffle</button>
-      {name && <button type="button" className="main" disabled={busy} onClick={() => run(async () => onTaken(await api.takeUsername()))}>{label}</button>}
-    </div>
-  );
-}
-
-export const Username = ({ candidate, onMe }: { candidate: string; onMe: (me: Me) => void }) => (
-  <Page>
-    <h1>This is you</h1>
-    <p>People nearby see this name and its plant, nothing else. You can change it once a day.</p>
-    <PickName first={candidate} label="Use this name" onTaken={onMe} />
-  </Page>
-);
-
-export function CityForm({ initial = "", submitLabel = "Continue", onMe }: {
-  initial?: string; submitLabel?: string; onMe: (me: Me) => void;
-}) {
-  const [city, setCity] = useState(initial);
-  const [detecting, setDetecting] = useState(!initial);
-  const [hint, setHint] = useState<string | null>(null);
+export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
+  const [name, setName] = useState("");
+  const [about, setAbout] = useState("");
+  const [searchable, setSearchable] = useState(true);
+  const cityRef = useRef<Promise<string | null> | null>(null);
   const { busy, error, run } = useAction();
 
+  // Detect the user's city silently in the background with no prompt or selector.
   useEffect(() => {
-    if (initial) return;
-    let active = true;
-    api.detectCity().then(
-      (res) => {
-        if (!active) return;
-        setDetecting(false);
-        if (res.city) {
-          setCity((c) => c || res.city!);
-          setHint(`Detected ${res.city}. You can confirm or change it below.`);
-        }
-      },
-      () => { if (active) setDetecting(false); },
-    );
-    return () => { active = false; };
-  }, [initial]);
-
-  const detectGps = () => run(async () => {
-    const found = await detectCityFromBrowser();
-    setCity(found);
-    setHint(`Detected ${found} from your device location.`);
-  });
+    cityRef.current = detectCitySilently();
+  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void run(async () => onMe(await api.setCity(city)));
+    void run(async () => {
+      const city = cityRef.current
+        ? await Promise.race([cityRef.current, new Promise<null>((r) => setTimeout(() => r(null), 600))])
+        : null;
+      onMe(await api.completeName(name, about, searchable, city));
+    });
   };
 
   return (
-    <form onSubmit={submit}>
-      <label className="field">
-        City
-        <input
-          autoComplete="address-level2"
-          placeholder={detecting ? "Detecting your city..." : "e.g. Bengaluru"}
-          maxLength={CITY_MAX}
-          required
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-        />
-      </label>
-      {hint && <p className="hint" role="status">{hint}</p>}
-      <Problem text={error} />
-      <div className="row">
-        <button className="main" disabled={busy || !city.trim()}>{city.trim() && submitLabel === "Continue" ? `Join in ${city.trim()}` : submitLabel}</button>
-        <button type="button" className="second" disabled={busy} onClick={detectGps}>Detect with GPS</button>
-      </div>
-    </form>
+    <Page>
+      <h1>What's your name?</h1>
+      <p>People nearby see your name so they know who's around. When you message someone first, you stay anonymous until you choose to tell them who you are.</p>
+      <form onSubmit={submit}>
+        <label className="field">
+          Your name
+          <input autoComplete="name" placeholder="Maya Patel" maxLength={REAL_NAME_MAX} required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          A few words about you (optional)
+          <input maxLength={ABOUT_MAX} placeholder="Always down for filter coffee" value={about} onChange={(e) => setAbout(e.target.value)} />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
+          Let friends find me by name or phone number
+        </label>
+        <Problem text={error} />
+        <button className="main" disabled={busy || !name.trim()}>Continue</button>
+      </form>
+    </Page>
   );
 }
-
-export const City = ({ onMe }: { onMe: (me: Me) => void }) => (
-  <Page>
-    <h1>Where are you based?</h1>
-    <p>You'll see people active in the same city. Nobody ever sees your exact address or coordinates.</p>
-    <CityForm onMe={onMe} />
-  </Page>
-);
-
-/** The last step of signing up. Skipping it loses nothing: the same form is under You. */
-export const FindMe = ({ onMe, onSkip }: { onMe: (me: Me) => void; onSkip: () => void }) => (
-  <Page>
-    <h1>Let people find you by name?</h1>
-    <p>This is optional. People who know you can look you up by your real name and send you one message, without saying who they are. They never see your username, and people nearby don't see your name unless you tell them.</p>
-    <NameForm profile={{ state: "none" }} findable label="Let people find me" onMe={onMe} />
-    <button type="button" className="quiet" onClick={onSkip}>Skip for now</button>
-    <p className="hint">You can add your name or turn this off later, under You.</p>
-  </Page>
-);

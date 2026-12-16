@@ -25,7 +25,10 @@ test("one opening message, then nothing until it's accepted", async () => {
   assert.equal((await send(a, chat, "Hello?")).statusCode, 409);
   assert.equal((await send(b, chat, "Yes")).statusCode, 409);
   assert.equal((await accept(a, chat)).statusCode, 403, "you can't accept your own request");
-  assert.deepEqual((await b.chats()).map((c) => [c.username, c.state, c.unread]), [[a.username, "request", 1]]);
+  const incoming = await b.chats();
+  assert.equal(incoming.length, 1);
+  assert.ok(incoming[0]!.username && incoming[0]!.username !== a.username, "initiator gets a one-off anonymous name");
+  assert.deepEqual([incoming[0]!.state, incoming[0]!.unread, incoming[0]!.person], ["request", 1, null]);
 
   await accept(b, chat);
   assert.equal((await send(b, chat, "Until six")).statusCode, 200);
@@ -39,7 +42,6 @@ test("writing to the same person twice returns the first chat", async () => {
   const [a, b] = await pair();
   const chat = await a.open(b, "One");
   assert.equal(await a.open(b, "Two"), chat);
-  assert.equal(await b.open(a, "Three"), chat);
   assert.deepEqual(await texts(b, chat), ["One"]);
 });
 
@@ -49,7 +51,8 @@ test("writing to someone you ignored brings their request back", async () => {
   await b.post(`/api/chats/${chat}/answer`, { answer: "ignore" });
   assert.equal(await a.open(b), chat);
   assert.deepEqual(await b.chats(), [], "the sender can't bring it back");
-  assert.equal(await b.open(a), chat);
+  const incoming = await b.open(a);
+  assert.notEqual(incoming, chat);
   assert.deepEqual((await b.chats()).map((c) => c.state), ["request"]);
 });
 
@@ -93,15 +96,15 @@ test("being blocked looks exactly like not being answered", async () => {
   assert.equal(await b.find(a), undefined);
 });
 
-test("a block covers other usernames, without revealing that they belong together", async () => {
+test("a block covers other chats from the same person, without revealing that they belong together", async () => {
   const [a, b] = await pair();
-  const first = await a.open(b, "From my first name");
+  const first = await a.open(b, "From Nearby");
   await accept(b, first);
-  await a.changeUsername();
-  await t.sql`update identity.aliases set visible_from = now() where account_id = ${a.accountId}`;
-  await a.nearby();
-  const second = await a.open(b, "From my second name");
-  await accept(b, second);
+  await a.verify(a.realName, { searchable: true });
+  const searched = (await b.search(a.realName))[0]!;
+  assert.ok(searched);
+  const second = (await b.post(`/api/people/${searched.id}/chat`, { text: "From Search" })).json().chatId;
+  await accept(a, second);
   assert.notEqual(first, second);
 
   await b.post(`/api/chats/${first}/block`);
@@ -109,25 +112,21 @@ test("a block covers other usernames, without revealing that they belong togethe
   assert.equal((await send(a, second, "Can you see this?")).statusCode, 200);
   await settle();
   assert.deepEqual(events, []);
-  const [left] = await b.chats();
-  assert.deepEqual([left!.id, left!.state, left!.unread, left!.lastText], [second, "open", 1, "From my second name"]);
-  assert.deepEqual(await texts(b, second), ["From my second name"]);
-  assert.equal((await send(b, second, "Hello?")).statusCode, 200);
-  assert.ok(!(await texts(a, second)).includes("Hello?"));
+  const left = await b.chats();
+  assert.deepEqual(left.map((c) => c.id), []);
 });
 
-test("a chat keeps the old username after a change, and after moving apart", async () => {
+test("a chat keeps the sender's one-off name after moving cities", async () => {
   const [a, b] = await pair();
-  const old = a.username;
   const chat = await a.open(b);
   await accept(b, chat);
-  await a.changeUsername();
+  const anon = (await b.chats())[0]!.username;
   await t.sql`update nearby.presence set city = null where alias_id in (select id from identity.aliases where account_id = ${b.accountId})`;
   assert.equal((await send(a, chat, "Still here")).statusCode, 200);
   const [theirs] = await b.chats();
-  assert.equal(theirs!.username, old);
-  assert.ok(!JSON.stringify([theirs, await texts(b, chat)]).includes(a.username));
-  assert.equal((await a.chats())[0]!.youAre, old);
+  assert.equal(theirs!.username, anon);
+  assert.ok(!JSON.stringify([theirs, await texts(b, chat)]).includes(a.realName));
+  assert.equal((await a.chats())[0]!.youAre, anon);
 });
 
 test("you can only write to people in your list", async () => {

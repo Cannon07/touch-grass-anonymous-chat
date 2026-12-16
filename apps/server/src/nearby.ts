@@ -5,12 +5,15 @@ import { blockedWith, hiddenFrom } from "./blocks.ts";
 import { rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
+import { realPerson } from "./profiles.ts";
 import { screen } from "./screen.ts";
 
 interface Candidate {
   id: string;
   account_id: string;
   name: string;
+  about: string;
+  photo: Buffer | null;
   status: string | null;
   last_active: Date;
   recent_messages: number;
@@ -27,20 +30,23 @@ async function touchPresence(sql: Sql, aliasId: string, city: string): Promise<v
 
 async function listCandidates(db: Db, accountId: string, city: string | null): Promise<Candidate[]> {
   return db<Candidate[]>`
-    select al.id, al.account_id, al.name,
+    select al.id, al.account_id, pr.real_name as name, pr.about, pr.photo,
       coalesce(p.last_active, al.created_at) as last_active,
       case when p.status_expires_at > now() then p.status end as status,
       (select count(*)::int from chat.messages m
-        where m.alias_id = al.id and not m.withheld and m.created_at > now() - interval '7 days') as recent_messages,
+        join identity.aliases ma on ma.id = m.alias_id
+        where ma.account_id = a.id and not m.withheld and m.created_at > now() - interval '7 days') as recent_messages,
       (select max(m.created_at) from chat.messages m
-        where m.alias_id = al.id and not m.withheld) as last_message_at,
+        join identity.aliases ma on ma.id = m.alias_id
+        where ma.account_id = a.id and not m.withheld) as last_message_at,
       ${blockedWith(db, accountId)} as blocked
     from identity.aliases al
     join identity.accounts a on a.id = al.account_id
-    left join nearby.presence p on p.alias_id = al.id
+    join identity.profiles pr on pr.account_id = a.id
+    left join identity.aliases nb on nb.account_id = a.id and nb.kind = 'nearby' and nb.retired_at is null
+    left join nearby.presence p on p.alias_id = nb.id
     where ${city ? db`lower(coalesce(p.city, a.city)) = lower(${city})` : db`coalesce(p.city, a.city) is not null`}
-      and al.kind = 'nearby'
-      and al.retired_at is null and al.visible_from <= now()
+      and al.kind = 'profile'
       and al.account_id <> ${accountId}
       and not ${hiddenFrom(db, accountId)}`;
 }
@@ -71,9 +77,8 @@ export async function getNearby(sql: Sql, accountId: string): Promise<Nearby> {
   const found = await findVisible(sql, accountId, city);
   if (!found) return { enough: false, needed: rules.crowdMinimum, city };
 
-  // Mix the most active people (who reply/chat & were recently on) with a randomized selection (up to 20 total),
-  // then order by a fixed per-viewer hash so exact activity times or reply counts aren't leaked.
-  const order = (id: string) => createHash("sha256").update(me.id + id).digest("hex");
+  // Mix the most active people (who reply/chat & were recently on) with a randomized selection (up to 20 total).
+  const order = (id: string) => createHash("sha256").update(accountId + id).digest("hex");
   const byActive = [...found.people].sort((a, b) => activityScore(b) - activityScore(a));
   const activeCount = Math.ceil(rules.listMaximum / 2);
   const topActive = byActive.slice(0, activeCount);
@@ -90,27 +95,31 @@ export async function getNearby(sql: Sql, accountId: string): Promise<Nearby> {
     .map(({ p }) => p);
   const chats = await sql<{ chat_id: string; alias_id: string }[]>`
     select mine.chat_id, theirs.alias_id
-    from chat.members mine join chat.members theirs on theirs.chat_id = mine.chat_id and theirs.alias_id <> mine.alias_id
-    where mine.alias_id = ${me.id} and not mine.hidden and theirs.alias_id = any(${shown.map((p) => p.id)})`;
+    from identity.aliases my_al
+    join chat.members mine on mine.alias_id = my_al.id and mine.is_sender and not mine.hidden
+    join chat.members theirs on theirs.chat_id = mine.chat_id and theirs.alias_id = any(${shown.map((p) => p.id)})
+    where my_al.account_id = ${accountId}`;
   const chatWith = new Map(chats.map((c) => [c.alias_id, c.chat_id]));
   return {
     enough: true,
     total: found.people.length,
     city,
     scope: found.scope,
-    people: shown.map((p) => ({ id: p.id, name: p.name, status: p.status, chatId: chatWith.get(p.id) ?? null })),
+    people: shown.map((p) => ({
+      id: p.id,
+      ...realPerson({ real_name: p.name, about: p.about, photo: p.photo }),
+      status: p.status,
+      chatId: chatWith.get(p.id) ?? null,
+    })),
   };
 }
 
-/**
- * Finds someone in the caller's list (same city, or elsewhere when nobody is in their city).
- * Having left, changed username and blocked you all give the same answer.
- */
-export async function requireNearby(db: Db, accountId: string, aliasId: string): Promise<Candidate> {
+/** Finds someone in the caller's list (same city, or elsewhere when nobody is in their city). */
+export async function requireNearby(db: Db, accountId: string, profileAliasId: string): Promise<Candidate> {
   const city = await currentCity(db, accountId);
   const found = await findVisible(db, accountId, city);
-  const person = found?.people.find((p) => p.id === aliasId);
-  if (!person) throw new UserError(404, "gone", "They're no longer nearby.");
+  const person = found?.people.find((p) => p.id === profileAliasId);
+  if (!person) throw new UserError(404, "gone", "They're no longer available.");
   return person;
 }
 

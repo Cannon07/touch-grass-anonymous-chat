@@ -1,4 +1,4 @@
-import type { ApiError, Chat, Me, Message, Nearby, ReportReason, SearchResults, ServerEvent } from "@touch-grass/shared";
+import type { ApiError, Chat, Me, Message, Nearby, ReportReason, SearchResult, SearchResults, ServerEvent } from "@touch-grass/shared";
 
 /** A failure with a message that can be shown as it is. */
 export class Failure extends Error {
@@ -36,16 +36,18 @@ export const api = {
   verifyCode: (phone: string, code: string) => post("/login/verify", { phone, code }),
   logOut: () => post("/logout"),
   declareAge: (birthDate: string) => post<Me>("/me/age", { birthDate, acceptTerms: true }),
-  shuffle: () => post<{ candidate: string }>("/me/username/shuffle"),
-  takeUsername: () => post<Me>("/me/username"),
   detectCity: () => call<{ city: string | null; source: string }>("GET", "/location/detect"),
   setCity: (city: string) => call<Me>("PUT", "/me/city", { city }),
   setStatus: (text: string) => call<Me>("PUT", "/me/status", { text }),
   nearby: () => post<Nearby>("/nearby"),
+  completeName: (name: string, about: string, searchable: boolean, city?: string | null) =>
+    post<Me>("/me/name", { name, about, searchable, ...(city ? { city } : {}) }),
   verify: (name: string, about: string, searchable: boolean) => post<Me>("/me/verify", { name, about, searchable }),
-  updateProfile: (profile: { about: string; searchable: boolean; showDistance: boolean }) => call<Me>("PUT", "/me/profile", profile),
+  updateProfile: (profile: { name?: string; about: string; searchable: boolean; showDistance: boolean }) => call<Me>("PUT", "/me/profile", profile),
   setPhoto: (jpeg: string | null) => call<Me>("PUT", "/me/photo", { jpeg }),
   search: (name: string) => post<SearchResults>("/search", { name }),
+  matchContacts: (phones: string[]) => post<{ people: SearchResult[] }>("/contacts/match", { phones }),
+  byLink: (id: string) => call<{ person: SearchResult | null; isSelf: boolean }>("GET", `/to/${encodeURIComponent(id)}`),
   open: (t: Target, text: string) => post<{ chatId: string; sent: boolean }>(`/${t.kind}/${t.id}/chat`, { text }),
   chat: (id: string, step: "reveal" | "swap" | "offer") => post(`/chats/${id}/${step}`),
   withdrawOffer: (id: string) => call<void>("DELETE", `/chats/${id}/offer`),

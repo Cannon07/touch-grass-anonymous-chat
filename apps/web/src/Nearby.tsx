@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { STATUS_MAX, type Me, type Nearby as NearbyList, type NearbyPerson } from "@touch-grass/shared";
 import { api, explain } from "./api.ts";
+import { Face } from "./Face.tsx";
 import { Grass, Meadow } from "./Grass.tsx";
-import { CityForm } from "./SignUp.tsx";
-import { Dialog, Problem, useAction, useToast } from "./ui.tsx";
+import { Problem, useAction } from "./ui.tsx";
 import { Write } from "./Write.tsx";
 
 type Ready = Extract<Me, { stage: "ready" }>;
@@ -16,12 +16,13 @@ function Status({ me, onMe }: { me: Ready; onMe: (me: Me) => void }) {
     onMe(await api.setStatus(value));
     setEditing(false);
   });
+  const displayName = me.profile.state === "verified" ? me.profile.name : me.username;
   if (!editing) {
     return (
       <div className="my-status">
-        <Grass name={me.username} size={40} />
+        {me.profile.state === "verified" ? <Face person={me.profile} size={40} /> : <Grass name={me.username} size={40} />}
         <div>
-          <strong>{me.username}</strong>
+          <strong>{displayName}</strong>
           <span>{me.status ?? "Say what you're up to, so people have a reason to write"}</span>
         </div>
         <button className="second small" onClick={() => { setText(me.status ?? ""); setEditing(true); }}>{me.status ? "Change" : "Set status"}</button>
@@ -49,12 +50,10 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
   /** Changes whenever the list should be fetched again. */
   refresh: number; goToChat: (id: string) => void;
 }) {
-  const toast = useToast();
   const [list, setList] = useState<NearbyList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   const [chosen, setChosen] = useState<NearbyPerson | null>(null);
-  const [changingCity, setChangingCity] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -76,30 +75,24 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
     };
   }, [me.city, refresh, again]);
 
+  const meadowNames = list?.enough && list.people.length > 0 ? list.people.map((p) => p.name) : [me.username];
+
   return (
     <section className="pane nearby">
       <div className="sky">
         {list?.enough && list.scope === "city" && <h1>{list.total} {list.total === 1 ? "person" : "people"} in {list.city}</h1>}
         {list?.enough && list.scope === "anywhere" && <h1>{list.total} {list.total === 1 ? "person" : "people"} around</h1>}
-        {list && !list.enough && <h1>People in {list.city}</h1>}
-        {!list && <h1>People in {me.city}</h1>}
-        <Meadow names={list?.enough ? list.people.map((p) => p.name) : [me.username]} />
+        {(!list || !list.enough) && <h1>People {me.city !== "Nearby" ? `in ${me.city}` : "around"}</h1>}
+        <Meadow names={meadowNames} />
       </div>
       <Status me={me} onMe={onMe} />
-      <div className="note row">
-        <span>In <strong>{me.city}</strong></span>
-        <button type="button" className="quiet" onClick={() => setChangingCity(true)}>Change city</button>
-      </div>
       <Problem text={error} />
-      {me.visibleFrom && new Date(me.visibleFrom) > new Date() && (
-        <p className="note">You'll appear in other people's lists in a few minutes. The gap stops anyone matching your new name to your old one.</p>
-      )}
       {list && !list.enough && (
         <div className="empty">
           <p>{list.needed <= 1
-            ? `No one else is active in ${list.city} right now.`
-            : `We show the list once there are ${list.needed} other people in ${list.city}.`}</p>
-          <p>Keep this open and the list will appear as soon as someone joins.</p>
+            ? "No one else is active around here right now."
+            : `We show the list once there are ${list.needed} other people around.`}</p>
+          <p>Share your link from You or check Search to message someone you know.</p>
         </div>
       )}
       {list?.enough && (
@@ -107,8 +100,11 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
           {list.people.map((p) => (
             <li key={p.id}>
               <button onClick={() => setChosen(p)}>
-                <Grass name={p.name} size={44} />
-                <span><strong>{p.name}</strong>{p.status && <span>{p.status}</span>}</span>
+                <Face person={p} size={44} />
+                <span>
+                  <strong>{p.name}</strong>
+                  {(p.status || p.about) && <span>{p.status ?? p.about}</span>}
+                </span>
                 {p.chatId && <em>In your chats</em>}
               </button>
             </li>
@@ -116,21 +112,24 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
         </ul>
       )}
       {chosen && (
-        <Write target={{ kind: "nearby", id: chosen.id, name: chosen.name }} chatId={chosen.chatId}
-          about={<div className="person"><Grass name={chosen.name} size={72} />{chosen.status && <p>{chosen.status}</p>}</div>}
-          hint="You get one message. You can write more if they accept."
-          onClose={() => setChosen(null)} onSent={() => setAgain((n) => n + 1)} onBlocked={() => setAgain((n) => n + 1)} goToChat={goToChat} />
-      )}
-      {changingCity && (
-        <Dialog title="Change city" onClose={() => setChangingCity(false)}>
-          <p>See people who are currently active in another city.</p>
-          <CityForm initial={me.city} submitLabel="Save city" onMe={(next) => {
-            onMe(next);
-            setChangingCity(false);
-            setAgain((n) => n + 1);
-            if (next.stage === "ready") toast(`City set to ${next.city}`);
-          }} />
-        </Dialog>
+        <Write
+          target={{ kind: "nearby", id: chosen.id, name: chosen.name }}
+          chatId={chosen.chatId}
+          about={
+            <div className="person">
+              <Face person={chosen} size={72} />
+              <div>
+                {chosen.about && <p>{chosen.about}</p>}
+                {chosen.status && <p className="hint">{chosen.status}</p>}
+              </div>
+            </div>
+          }
+          hint="You get one message. They won't know who you are unless you choose to tell them."
+          onClose={() => setChosen(null)}
+          onSent={() => setAgain((n) => n + 1)}
+          onBlocked={() => setAgain((n) => n + 1)}
+          goToChat={goToChat}
+        />
       )}
     </section>
   );

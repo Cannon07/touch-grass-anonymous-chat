@@ -40,6 +40,9 @@ export function registerDevTools(
 ): void {
   if (!config.devTools) throw new Error("Developer tools are disabled");
 
+  app.get("/api/dev/code", async () => ({ code: lastCode }));
+  if (config.production) return;
+
   const testPhones = TEST_ACCOUNTS.map((t) => hash("phone", t.phone));
 
   /** Removes fake users and everything said to them. Can include the test accounts. Never touches anyone else. */
@@ -86,7 +89,6 @@ export function registerDevTools(
     return ids;
   }
 
-  const nearbyId = async (account: string) => (await currentAlias(sql, account)).id;
   async function profileId(account: string): Promise<string> {
     const [row] = await sql<{ id: string }[]>`select id from identity.aliases where account_id = ${account} and kind = 'profile'`;
     if (!row) throw new UserError(409, "not_searchable", "Let people find you by name first.");
@@ -116,7 +118,7 @@ export function registerDevTools(
     /** Starts an accepted chat and plays the lines in turn, beginning with the person who wrote first. */
     async function talk(from: string, to: string, minutesAgo: number, found: "nearby" | "search", [first, ...rest]: [string, ...string[]]) {
       const { chatId } = found === "nearby"
-        ? await chats.open(from, await nearbyId(to), first)
+        ? await chats.open(from, await profileId(to), first)
         : await chats.openFromSearch(from, await profileId(to), first);
       await chats.answer(to, chatId, "accept");
       for (const [i, line] of rest.entries()) await chats.send(i % 2 === 0 ? to : from, chatId, line);
@@ -129,7 +131,7 @@ export function registerDevTools(
       from chat.chats c where c.id = m.chat_id and c.id = ${chatId}`;
 
     // One of each, from Alice's side.
-    const request = await chats.open(samuel, await nearbyId(alice), "Hi! Do you know anywhere good for lunch?");
+    const request = await chats.open(samuel, await profileId(alice), "Hi! Do you know anywhere good for lunch?");
     await age(request.chatId, 4);
     const searched = await chats.openFromSearch(wen, await profileId(alice), "I think you painted my uncle's boat. Was it the red one?");
     await age(searched.chatId, 9);
@@ -139,14 +141,12 @@ export function registerDevTools(
     const revealed = await talk(tom, alice, 50, "nearby", ["You were asking about good bread", "I was. Any tips?", "Come by the bakery, I'll tell you who I am"]);
     await chats.reveal(tom, revealed);
     await talk(alice, marta, 90, "search", ["Are you still teaching beginners?", "I am. Who's this?"]);
-    const waiting = await chats.open(alice, await nearbyId(marta), "Was that you playing the cello?");
+    const waiting = await chats.open(alice, await profileId(marta), "Was that you playing the cello?");
     await age(waiting.chatId, 140);
     // Something unread in an open chat, as well as the two requests.
     const [withBen] = (await chats.list(ben)).filter((c) => c.state === "open");
     await chats.send(ben, withBen!.id, "I've got jazz or the cricket");
   }
-
-  app.get("/api/dev/code", async () => ({ code: lastCode }));
 
   app.post("/api/dev/people", async (req, reply) => {
     await who(req);
@@ -190,7 +190,7 @@ export function registerDevTools(
         where x.alias_id = al.id and y.alias_id = ${me.id})
       order by random() limit 1`;
     if (!fake) throw new UserError(409, "no_fakes", "Add some fake users first.");
-    if (from === "nearby") await chats.open(fake.id, me.id, pick(openings));
+    if (from === "nearby") await chats.open(fake.id, await profileId(account), pick(openings));
     else await chats.openFromSearch(fake.id, await profileId(account), pick(openings));
     return reply.code(204).send();
   });

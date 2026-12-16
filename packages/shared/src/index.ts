@@ -27,12 +27,12 @@ export type ReportReason = keyof typeof REPORT_REASONS;
 export type Me =
   | { stage: "age"; devTools: boolean }
   | { stage: "refused"; devTools: boolean }
-  | { stage: "username"; candidate: string; devTools: boolean }
-  | { stage: "city"; devTools: boolean }
+  | { stage: "name"; devTools: boolean }
   | {
       stage: "ready";
       username: string;
       city: string;
+      linkId: string;
       status: string | null;
       /** ISO time from which the username can be replaced. */
       changeableAt: string;
@@ -74,11 +74,13 @@ export interface SearchResults {
 }
 
 export interface NearbyPerson {
-  /** Identifies the username, not the person: a replaced username gets a new one. */
+  /** Identifies the person's profile alias; opening a chat keeps the initiator anonymous. */
   id: string;
   name: string;
+  about: string;
+  photo: string | null;
   status: string | null;
-  /** Set when you already have a chat with this username. */
+  /** Set when you already have a chat with this person. */
   chatId: string | null;
 }
 

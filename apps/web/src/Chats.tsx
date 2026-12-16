@@ -35,7 +35,7 @@ export function ChatList({ chats, currentId }: { chats: Chat[] | null; currentId
         <ul className="people">{requests.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>
       </>}
       {searched.length > 0 && <>
-        <h2>From people who searched your name</h2>
+        <h2>From people who looked you up</h2>
         <p className="hint">They know who you are. You don't know who they are.</p>
         <ul className="people">{searched.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>
       </>}
@@ -159,7 +159,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
         )}
         {state === "sent" && <p className="hint">Sent. You can write again if {name} accepts.</p>}
         {state === "request" && <>
-          <p>{chat.kind === "search" ? `Someone searched for your name and wants to chat. They're staying anonymous as ${name}.` : `${name} wants to chat.`} If you ignore them, they won't be told.</p>
+          <p>{chat.kind === "search" ? `Someone looked you up and wants to chat anonymously as ${name}.` : `Someone nearby wants to chat anonymously as ${name}.`} If you ignore them, they won't be told.</p>
           <div className="row">
             <button className="main" disabled={busy} onClick={() => answer("accept")}>Accept</button>
             <button className="second" disabled={busy} onClick={() => answer("ignore")}>Ignore</button>

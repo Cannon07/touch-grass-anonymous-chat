@@ -37,12 +37,12 @@ test("Alice has one chat in each state", async () => {
   assert.ok((await alice.nearby()).enough);
 });
 
-test("Ben can talk to Alice and be anonymous to everyone, and Chloe is waiting for a check", async () => {
+test("Ben can talk to Alice and be anonymous to everyone, and Chloe is immediately ready", async () => {
   const ben = await as(1);
   assert.deepEqual((await ben.chats()).map((c) => [c.state, c.person]), [["open", null]]);
   assert.equal((await ben.search("moreau"))[0]!.distance, "nearby");
   const me = await (await as(2)).me();
-  assert.ok(me.stage === "ready" && me.profile.state === "pending");
+  assert.ok(me.stage === "ready" && me.profile.state === "verified");
 });
 
 test("only the test accounts can be signed in to this way", async () => {

@@ -1,28 +1,39 @@
-/** Detects the user's city from browser geolocation via client-side reverse geocoding, never sending exact coordinates to our server. */
-export async function detectCityFromBrowser(): Promise<string> {
-  if (!("geolocation" in navigator)) {
-    throw new Error("Location is not available in this browser.");
+import { api } from "./api";
+
+/**
+ * Silently detects the user's city using IP geolocation without prompting for GPS.
+ * Tries the server first, then client-side IP lookup if a reverse proxy masks the client IP.
+ */
+export async function detectCitySilently(): Promise<string | null> {
+  try {
+    const server = await api.detectCity();
+    if (server.city?.trim()) return server.city.trim();
+  } catch {
+    // Fall through to client-side IP lookup.
   }
-  const coords = await new Promise<GeolocationCoordinates>((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve(pos.coords),
-      (err) => {
-        reject(
-          new Error(
-            err.code === err.PERMISSION_DENIED
-              ? "Location permission was denied. Type your city below instead."
-              : "Couldn't get your location. Type your city below instead.",
-          ),
-        );
-      },
-      { enableHighAccuracy: false, maximumAge: 300_000, timeout: 10_000 },
-    );
-  });
-  const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(coords.latitude)}&longitude=${encodeURIComponent(coords.longitude)}&localityLanguage=en`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("Couldn't look up your city. Type your city below instead.");
-  const data = (await res.json()) as { city?: string; locality?: string; principalSubdivision?: string };
-  const city = (data.city || data.locality || data.principalSubdivision || "").trim();
-  if (!city) throw new Error("Couldn't determine your city. Type it below instead.");
-  return city;
+
+  for (const lookup of [
+    async () => {
+      const res = await fetch("https://ipwho.is/", { signal: AbortSignal.timeout(4_000) });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { success?: boolean; city?: string };
+      return data.success === false ? null : data.city?.trim() || null;
+    },
+    async () => {
+      const res = await fetch("https://freeipapi.com/api/json", { signal: AbortSignal.timeout(4_000) });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { cityName?: string };
+      const city = data.cityName?.trim();
+      return city && city !== "-" ? city : null;
+    },
+  ]) {
+    try {
+      const city = await lookup();
+      if (city) return city;
+    } catch {
+      // Ignore network/timeout failures — background detection is best-effort.
+    }
+  }
+
+  return null;
 }

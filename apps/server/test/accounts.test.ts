@@ -10,22 +10,22 @@ after(async () => {
   assert.deepEqual(t.leaks(), []);
 });
 
-test("signing up: code, age, username, city", async () => {
+test("signing up: code, age, name -> ready with silent city and share link", async () => {
   const p = t.newcomer();
   assert.equal((await p.get("/api/me")).statusCode, 401);
   await p.logIn();
   assert.equal((await p.me()).stage, "age");
-  assert.equal((await p.post("/api/me/username")).statusCode, 403);
+  assert.equal((await p.post("/api/me/name", { name: "Maya Patel" })).statusCode, 403);
   const me = (await p.post("/api/me/age", { birthDate: "1990-05-17", acceptTerms: true })).json();
-  assert.equal(me.stage, "username");
-  assert.match(me.candidate, /^[a-z]+\d{2,3}$/);
-  const { candidate } = (await p.post("/api/me/username/shuffle")).json();
-  const afterName = (await p.post("/api/me/username", { name: "my_instagram" })).json();
-  assert.equal(afterName.stage, "city");
-  const ready = (await p.post("/api/me/city", { city: "Bengaluru" })).json();
+  assert.equal(me.stage, "name");
+  const ready = (await p.post("/api/me/name", { name: "Maya Patel", about: "Filter coffee fan", searchable: true, city: "Bengaluru" })).json();
   assert.equal(ready.stage, "ready");
-  assert.equal(ready.username, candidate, "the name is the shuffled one, not one the browser sent");
   assert.equal(ready.city, "Bengaluru");
+  assert.ok(ready.linkId);
+  assert.equal(ready.profile.state, "verified");
+  assert.equal(ready.profile.name, "Maya Patel");
+  assert.equal(ready.profile.about, "Filter coffee fan");
+  assert.equal(ready.profile.searchable, true);
 });
 
 test("the phone number isn't stored", async () => {
@@ -84,15 +84,6 @@ test("impossible birth dates are rejected", async () => {
   for (const birthDate of ["2000-02-31", "1850-01-01", "2999-01-01", "nope"]) {
     assert.equal((await p.post("/api/me/age", { birthDate, acceptTerms: true })).statusCode, 422, birthDate);
   }
-});
-
-test("usernames change at most once a day", async () => {
-  const p = await t.join();
-  await p.post("/api/me/username/shuffle");
-  assert.equal((await p.post("/api/me/username")).statusCode, 429);
-  const old = p.username;
-  await p.changeUsername();
-  assert.notEqual(p.username, old);
 });
 
 test("signing out ends the session", async () => {
