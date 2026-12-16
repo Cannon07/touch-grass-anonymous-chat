@@ -10,7 +10,7 @@ after(async () => {
   assert.deepEqual(t.leaks(), []);
 });
 
-test("signing up: code, age, username", async () => {
+test("signing up: code, age, username, city", async () => {
   const p = t.newcomer();
   assert.equal((await p.get("/api/me")).statusCode, 401);
   await p.logIn();
@@ -20,9 +20,12 @@ test("signing up: code, age, username", async () => {
   assert.equal(me.stage, "username");
   assert.match(me.candidate, /^[a-z]+\d{2,3}$/);
   const { candidate } = (await p.post("/api/me/username/shuffle")).json();
-  const ready = (await p.post("/api/me/username", { name: "my_instagram" })).json();
+  const afterName = (await p.post("/api/me/username", { name: "my_instagram" })).json();
+  assert.equal(afterName.stage, "city");
+  const ready = (await p.post("/api/me/city", { city: "Bengaluru" })).json();
   assert.equal(ready.stage, "ready");
   assert.equal(ready.username, candidate, "the name is the shuffled one, not one the browser sent");
+  assert.equal(ready.city, "Bengaluru");
 });
 
 test("the phone number isn't stored", async () => {

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { latLngToCell } from "h3-js";
 import type { Chat, Me } from "@touch-grass/shared";
 import { rules } from "../src/config.ts";
 import { finishVerification, searchWords } from "../src/profiles.ts";
 import { band } from "../src/search.ts";
-import { park, settle, setUp } from "./helpers.ts";
+import { settle, setUp } from "./helpers.ts";
 
 let t: Awaited<ReturnType<typeof setUp>>;
 before(async () => {
@@ -141,23 +140,18 @@ test("distance is a separate choice, and only ever a band", async () => {
   assert.equal((await look(by, open))!.distance, null, "hidden once they've left the app");
 });
 
-test("distance is hidden when few people are around either person", async () => {
+test("distance is hidden when either person is not active", async () => {
   const open = await named({ searchable: true, showDistance: true });
-  const desert = latLngToCell(23, 10, 8);
-  const by = await t.join(desert);
+  const by = await t.join("Paris");
+  assert.equal((await look(by, open))!.distance, "far");
+  await t.sql`update nearby.presence set last_active = now() - interval '1 hour'
+    where alias_id in (select id from identity.aliases where account_id = ${open.accountId})`;
   assert.equal((await look(by, open))!.distance, null);
-  const near = await t.join();
-  await open.nearby(desert);
-  assert.equal((await look(near, open))!.distance, null);
 });
 
 test("distance bands", () => {
-  const at = (km: number) => latLngToCell(51.5073 + km / 111, -0.1657, 8);
-  assert.equal(band(park, park), "nearby");
-  assert.equal(band(park, at(5)), "nearby");
-  assert.equal(band(park, at(20)), "area");
-  assert.equal(band(park, at(60)), "far");
-  assert.equal(band(park, latLngToCell(-33.8, 151.2, 8)), "far");
+  assert.equal(band("London", "london"), "nearby");
+  assert.equal(band("London", "Bengaluru"), "far");
 });
 
 test("revealing needs a verified name and an accepted chat", async () => {

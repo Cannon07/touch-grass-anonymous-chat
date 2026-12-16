@@ -1,9 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { gridDisk, latLngToCell } from "h3-js";
 import { z } from "zod";
-import { GRID_RESOLUTION, TEST_ACCOUNTS, TEST_PLACE } from "@touch-grass/shared";
-import { currentAlias, hash, shuffleName, signInWithPhone, takeName } from "./accounts.ts";
+import { TEST_ACCOUNTS, TEST_CITY } from "@touch-grass/shared";
+import { currentAlias, hash, normaliseCity, shuffleName, signInWithPhone, takeName } from "./accounts.ts";
 import type { Chats } from "./chats.ts";
 import { config } from "./config.ts";
 import type { Sql } from "./db.ts";
@@ -39,7 +38,7 @@ export function registerDevTools(
   app: FastifyInstance, sql: Sql, chats: Chats,
   who: (req: FastifyRequest) => Promise<string>, signIn: (reply: FastifyReply, token: string) => FastifyReply,
 ): void {
-  if (config.production) throw new Error("Developer tools must not run in production");
+  if (!config.devTools) throw new Error("Developer tools are disabled");
 
   const testPhones = TEST_ACCOUNTS.map((t) => hash("phone", t.phone));
 
@@ -57,24 +56,23 @@ export function registerDevTools(
     });
   }
 
-  async function addPerson(phoneHash: Buffer, isFake: boolean, cell: string): Promise<string> {
+  async function addPerson(phoneHash: Buffer, isFake: boolean, city: string): Promise<string> {
     const [account] = await sql<{ id: string }[]>`
-      insert into identity.accounts (phone_hmac, adult_declared_at, terms_accepted_at, is_fake)
-      values (${phoneHash}, now(), now(), ${isFake}) returning id`;
+      insert into identity.accounts (phone_hmac, adult_declared_at, terms_accepted_at, is_fake, city)
+      values (${phoneHash}, now(), now(), ${isFake}, ${city}) returning id`;
     await shuffleName(sql, account!.id);
     await takeName(sql, account!.id);
     const alias = await currentAlias(sql, account!.id);
     // Dated ahead, so they count as active all day.
-    await sql`insert into nearby.presence (alias_id, cell, last_active) values (${alias.id}, ${cell}, now() + interval '1 day')`;
+    await sql`insert into nearby.presence (alias_id, city, last_active) values (${alias.id}, ${city}, now() + interval '1 day')`;
     return account!.id;
   }
 
-  async function addFakes(cell: string, count: number): Promise<string[]> {
-    const cells = gridDisk(cell, 3);
+  async function addFakes(cityInput: string, count: number): Promise<string[]> {
+    const city = normaliseCity(cityInput);
     const ids: string[] = [];
     for (let i = 0; i < count; i++) {
-      // The findable ones stay in the middle, so they are always in range of each other.
-      const id = await addPerson(randomBytes(32), true, i < people.length ? cell : pick(cells));
+      const id = await addPerson(randomBytes(32), true, city);
       if (randomInt(3) === 0) await setStatus(sql, id, pick(statuses));
       // The first few can be found by name. The rest are verified too, so they can swap names.
       const [name, about] = people[i % people.length]!;
@@ -99,10 +97,9 @@ export function registerDevTools(
   let loading = false;
 
   async function loadTestData(): Promise<void> {
-    const cell = latLngToCell(TEST_PLACE[0], TEST_PLACE[1], GRID_RESOLUTION);
     await clear({ testAccounts: true });
-    const [, , tom, marta, , wen, aoife, samuel] = await addFakes(cell, 45) as [string, string, string, string, string, string, string, string];
-    const [alice, ben, chloe] = await Promise.all(testPhones.map((p) => addPerson(p, false, cell))) as [string, string, string];
+    const [, , tom, marta, , wen, aoife, samuel] = await addFakes(TEST_CITY, 45) as [string, string, string, string, string, string, string, string];
+    const [alice, ben, chloe] = await Promise.all(testPhones.map((p) => addPerson(p, false, TEST_CITY))) as [string, string, string];
     // Old enough that changing username can be tried straight away.
     await sql`update identity.aliases set created_at = now() - interval '2 days' where account_id = any(${[alice, ben, chloe]})`;
 
@@ -153,9 +150,9 @@ export function registerDevTools(
 
   app.post("/api/dev/people", async (req, reply) => {
     await who(req);
-    const { cell, count } = z.object({ cell: z.string(), count: z.number().int().min(0).max(300) }).parse(req.body);
+    const { city, count } = z.object({ city: z.string().max(80), count: z.number().int().min(0).max(300) }).parse(req.body);
     await clear({ testAccounts: false });
-    await addFakes(cell, count);
+    await addFakes(city, count);
     return reply.code(204).send();
   });
 

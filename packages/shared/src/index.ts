@@ -1,8 +1,7 @@
 // The contract between the web app and the server. Nothing here may carry an account ID, a phone
 // number, or anything else that links a username to a person.
 
-/** H3 resolution of the location grid: cells roughly 1 km across. */
-export const GRID_RESOLUTION = 8;
+export const CITY_MAX = 80;
 
 export const STATUS_MAX = 80;
 export const OPENING_MAX = 280;
@@ -29,9 +28,11 @@ export type Me =
   | { stage: "age"; devTools: boolean }
   | { stage: "refused"; devTools: boolean }
   | { stage: "username"; candidate: string; devTools: boolean }
+  | { stage: "city"; devTools: boolean }
   | {
       stage: "ready";
       username: string;
+      city: string;
       status: string | null;
       /** ISO time from which the username can be replaced. */
       changeableAt: string;
@@ -82,9 +83,9 @@ export interface NearbyPerson {
 }
 
 export type Nearby =
-  | { enough: true; total: number; withinKm: number; people: NearbyPerson[] }
+  | { enough: true; total: number; city: string; scope: "city" | "anywhere"; people: NearbyPerson[] }
   /** How many other people there must be before the list is shown. Never how many there are. */
-  | { enough: false; needed: number };
+  | { enough: false; needed: number; city: string };
 
 /**
  * sent: you wrote first and have had no answer. The server never says whether that is because the
@@ -133,8 +134,8 @@ export const TEST_ACCOUNTS = [
   { phone: "+447700900002", name: "Ben Achebe", about: "Verified, and chatting with Alice" },
   { phone: "+447700900003", name: "Chloe Tan", about: "Waiting for a name check" },
 ] as const;
-/** Where they are: Hyde Park, London. */
-export const TEST_PLACE = [51.5073, -0.1657] as const;
+/** Where they are: London. */
+export const TEST_CITY = "London";
 
 export interface ApiError {
   error: string;

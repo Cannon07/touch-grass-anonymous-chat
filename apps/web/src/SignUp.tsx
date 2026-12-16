@@ -1,7 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import type { Me } from "@touch-grass/shared";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { CITY_MAX, type Me } from "@touch-grass/shared";
 import { api } from "./api.ts";
 import { Grass, Meadow } from "./Grass.tsx";
+import { detectCityFromBrowser } from "./location.ts";
 import { NameForm } from "./RealName.tsx";
 import { Problem, useAction } from "./ui.tsx";
 
@@ -133,6 +134,73 @@ export const Username = ({ candidate, onMe }: { candidate: string; onMe: (me: Me
     <h1>This is you</h1>
     <p>People nearby see this name and its plant, nothing else. You can change it once a day.</p>
     <PickName first={candidate} label="Use this name" onTaken={onMe} />
+  </Page>
+);
+
+export function CityForm({ initial = "", submitLabel = "Continue", onMe }: {
+  initial?: string; submitLabel?: string; onMe: (me: Me) => void;
+}) {
+  const [city, setCity] = useState(initial);
+  const [detecting, setDetecting] = useState(!initial);
+  const [hint, setHint] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
+
+  useEffect(() => {
+    if (initial) return;
+    let active = true;
+    api.detectCity().then(
+      (res) => {
+        if (!active) return;
+        setDetecting(false);
+        if (res.city) {
+          setCity((c) => c || res.city!);
+          setHint(`Detected ${res.city}. You can confirm or change it below.`);
+        }
+      },
+      () => { if (active) setDetecting(false); },
+    );
+    return () => { active = false; };
+  }, [initial]);
+
+  const detectGps = () => run(async () => {
+    const found = await detectCityFromBrowser();
+    setCity(found);
+    setHint(`Detected ${found} from your device location.`);
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => onMe(await api.setCity(city)));
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <label className="field">
+        City
+        <input
+          autoComplete="address-level2"
+          placeholder={detecting ? "Detecting your city..." : "e.g. Bengaluru"}
+          maxLength={CITY_MAX}
+          required
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+        />
+      </label>
+      {hint && <p className="hint" role="status">{hint}</p>}
+      <Problem text={error} />
+      <div className="row">
+        <button className="main" disabled={busy || !city.trim()}>{city.trim() && submitLabel === "Continue" ? `Join in ${city.trim()}` : submitLabel}</button>
+        <button type="button" className="second" disabled={busy} onClick={detectGps}>Detect with GPS</button>
+      </div>
+    </form>
+  );
+}
+
+export const City = ({ onMe }: { onMe: (me: Me) => void }) => (
+  <Page>
+    <h1>Where are you based?</h1>
+    <p>You'll see people active in the same city. Nobody ever sees your exact address or coordinates.</p>
+    <CityForm onMe={onMe} />
   </Page>
 );
 

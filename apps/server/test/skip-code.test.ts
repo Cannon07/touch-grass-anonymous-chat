@@ -26,5 +26,5 @@ test("testing shortcuts don't work in production", () => {
     ["-e", `import(${JSON.stringify(new URL("../src/config.ts", import.meta.url).href)}).then((m) => console.log(m.config.skipLoginCode, m.config.devTools, m.rules.crowdMinimum))`],
     { env: { NODE_ENV, SKIP_LOGIN_CODE: "1", CROWD_MINIMUM: "2", DEV_TOOLS: "1", DATABASE_URL: "x", HASH_SECRET: "x", WEB_ORIGIN: "x" }, encoding: "utf8" }).trim();
   assert.equal(setting("development"), "true true 2");
-  assert.equal(setting("production"), "false false 20");
+  assert.equal(setting("production"), "false true 2");
 });

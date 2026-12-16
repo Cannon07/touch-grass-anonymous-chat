@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { STATUS_MAX, type Me, type Nearby as NearbyList, type NearbyPerson } from "@touch-grass/shared";
 import { api, explain } from "./api.ts";
 import { Grass, Meadow } from "./Grass.tsx";
-import type { Place } from "./location.ts";
-import { Problem, useAction } from "./ui.tsx";
+import { CityForm } from "./SignUp.tsx";
+import { Dialog, Problem, useAction, useToast } from "./ui.tsx";
 import { Write } from "./Write.tsx";
 
 type Ready = Extract<Me, { stage: "ready" }>;
@@ -44,70 +44,64 @@ function Status({ me, onMe }: { me: Ready; onMe: (me: Me) => void }) {
   );
 }
 
-export function Nearby({ me, onMe, place, locate, refresh, goToChat }: {
-  me: Ready; onMe: (me: Me) => void; place: Place; locate: () => void;
+export function Nearby({ me, onMe, refresh, goToChat }: {
+  me: Ready; onMe: (me: Me) => void;
   /** Changes whenever the list should be fetched again. */
   refresh: number; goToChat: (id: string) => void;
 }) {
+  const toast = useToast();
   const [list, setList] = useState<NearbyList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   const [chosen, setChosen] = useState<NearbyPerson | null>(null);
-  const cell = place.state === "known" ? place.cell : null;
+  const [changingCity, setChangingCity] = useState(false);
 
   useEffect(() => {
-    if (!cell) return;
     let current = true;
     const load = () => {
       // Being listed depends on this call, so a hidden tab quietly drops out after a while.
       if (document.hidden) return;
-      api.nearby(cell).then(
+      api.nearby().then(
         (l) => { if (current) { setList(l); setError(null); } },
         (e) => { if (current) setError(explain(e)); });
     };
-    const onShow = () => { if (!document.hidden) { locate(); load(); } };
+    const onShow = () => { if (!document.hidden) load(); };
     load();
-    const timer = setInterval(() => { if (!document.hidden) locate(); load(); }, 30_000);
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 30_000);
     document.addEventListener("visibilitychange", onShow);
     return () => {
       current = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onShow);
     };
-  }, [cell, refresh, again, locate]);
+  }, [me.city, refresh, again]);
 
-  if (!cell) {
-    const blocked = place.state === "denied";
-    return (
-      <section className="pane nearby">
-        <div className="sky"><h1>See who's nearby</h1><Meadow names={[me.username]} /></div>
-        <div className="empty">
-          <p>We need your location while the app is open. It's rounded to an area about 1 km across before it leaves your phone, and this list never shows how far away anyone is.</p>
-          {blocked && <p className="problem" role="alert">Location is turned off for this site. Allow it in your browser's site settings, then try again.</p>}
-          {place.state === "failed" && <p className="problem" role="alert">Your browser couldn't find your location. Check that location is on for your device, then try again.</p>}
-          <button className="main" disabled={place.state === "asking"} onClick={locate}>
-            {place.state === "asking" ? "Finding you" : blocked || place.state === "failed" ? "Try again" : "Use my location"}
-          </button>
-        </div>
-      </section>
-    );
-  }
   return (
     <section className="pane nearby">
       <div className="sky">
-        {list?.enough && <h1>{list.total} people within about {list.withinKm} km</h1>}
-        {list && !list.enough && <h1>Not enough people nearby yet</h1>}
-        {list && <Meadow names={list.enough ? list.people.map((p) => p.name) : [me.username]} />}
+        {list?.enough && list.scope === "city" && <h1>{list.total} {list.total === 1 ? "person" : "people"} in {list.city}</h1>}
+        {list?.enough && list.scope === "anywhere" && <h1>{list.total} {list.total === 1 ? "person" : "people"} around</h1>}
+        {list && !list.enough && <h1>{list.needed <= 1 ? `Nobody in ${list.city} or elsewhere yet` : `Not enough people in ${list.city} yet`}</h1>}
+        {!list && <h1>People in {me.city}</h1>}
+        <Meadow names={list?.enough ? list.people.map((p) => p.name) : [me.username]} />
       </div>
       <Status me={me} onMe={onMe} />
+      <div className="note row">
+        <span>{list?.enough && list.scope === "anywhere"
+          ? <>Nobody in <strong>{me.city}</strong> yet · showing other cities</>
+          : <>In <strong>{me.city}</strong></>}</span>
+        <button type="button" className="quiet" onClick={() => setChangingCity(true)}>Change city</button>
+      </div>
       <Problem text={error} />
       {me.visibleFrom && new Date(me.visibleFrom) > new Date() && (
         <p className="note">You'll appear in other people's lists in a few minutes. The gap stops anyone matching your new name to your old one.</p>
       )}
       {list && !list.enough && (
         <div className="empty">
-          <p>We show the list once there are {list.needed} other people within 10 km. With fewer, it would be too easy to work out who's who.</p>
-          <p>Keep this open and the list will appear when there are enough people.</p>
+          <p>{list.needed <= 1
+            ? `No one else is active in ${list.city} right now.`
+            : `We show the list once there are ${list.needed} other people in ${list.city}.`}</p>
+          <p>Keep this open and the list will appear as soon as someone joins.</p>
         </div>
       )}
       {list?.enough && (
@@ -128,6 +122,17 @@ export function Nearby({ me, onMe, place, locate, refresh, goToChat }: {
           about={<div className="person"><Grass name={chosen.name} size={72} />{chosen.status && <p>{chosen.status}</p>}</div>}
           hint="You get one message. You can write more if they accept."
           onClose={() => setChosen(null)} onSent={() => setAgain((n) => n + 1)} onBlocked={() => setAgain((n) => n + 1)} goToChat={goToChat} />
+      )}
+      {changingCity && (
+        <Dialog title="Change city" onClose={() => setChangingCity(false)}>
+          <p>See people who are currently active in another city.</p>
+          <CityForm initial={me.city} submitLabel="Save city" onMe={(next) => {
+            onMe(next);
+            setChangingCity(false);
+            setAgain((n) => n + 1);
+            if (next.stage === "ready") toast(`City set to ${next.city}`);
+          }} />
+        </Dialog>
       )}
     </section>
   );

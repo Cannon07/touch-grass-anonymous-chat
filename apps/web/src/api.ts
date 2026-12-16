@@ -38,8 +38,10 @@ export const api = {
   declareAge: (birthDate: string) => post<Me>("/me/age", { birthDate, acceptTerms: true }),
   shuffle: () => post<{ candidate: string }>("/me/username/shuffle"),
   takeUsername: () => post<Me>("/me/username"),
+  detectCity: () => call<{ city: string | null; source: string }>("GET", "/location/detect"),
+  setCity: (city: string) => call<Me>("PUT", "/me/city", { city }),
   setStatus: (text: string) => call<Me>("PUT", "/me/status", { text }),
-  nearby: (cell: string) => post<Nearby>("/nearby", { cell }),
+  nearby: () => post<Nearby>("/nearby"),
   verify: (name: string, about: string, searchable: boolean) => post<Me>("/me/verify", { name, about, searchable }),
   updateProfile: (profile: { about: string; searchable: boolean; showDistance: boolean }) => call<Me>("PUT", "/me/profile", profile),
   setPhoto: (jpeg: string | null) => call<Me>("PUT", "/me/photo", { jpeg }),
@@ -59,7 +61,7 @@ export const api = {
     code: () => call<{ code: string | null }>("GET", "/dev/code"),
     testData: () => post("/dev/test-data"),
     signIn: (phone: string) => post("/dev/sign-in", { phone }),
-    people: (cell: string, count: number) => post("/dev/people", { cell, count }),
+    people: (city: string, count: number) => post("/dev/people", { city, count }),
     request: (from: "nearby" | "search") => post("/dev/request", { from }),
     verify: (approve: boolean) => post("/dev/verify", { approve }),
   },
@@ -74,6 +76,15 @@ export function subscribe(listener: Listener): () => void {
   return () => void listeners.delete(listener);
 }
 
+function liveHost(): string {
+  const custom = import.meta.env.VITE_WS_HOST as string | undefined;
+  if (custom) return custom;
+  if (location.hostname.endsWith(".deployinn.com") && !location.hostname.endsWith("-api.deployinn.com")) {
+    return location.host.replace(".deployinn.com", "-api.deployinn.com");
+  }
+  return location.host;
+}
+
 /** Keeps a live connection open. "connected" means anything could have been missed, so reload. */
 export function connect(): () => void {
   let socket: WebSocket | undefined;
@@ -81,23 +92,51 @@ export function connect(): () => void {
   let wait = 500;
   let stopped = false;
   const tell = (event: Parameters<Listener>[0]) => listeners.forEach((l) => l(event));
-  const start = () => {
-    socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`);
-    socket.onopen = () => {
-      wait = 500;
-      tell({ type: "connected" });
-    };
-    socket.onmessage = (e) => tell(JSON.parse(e.data));
-    socket.onclose = () => {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const host = liveHost();
+
+  const start = async () => {
+    try {
+      let url = `${proto}://${host}/api/live`;
+      if (host !== location.host) {
+        const { ticket } = await post<{ ticket: string }>("/live/ticket");
+        if (stopped) return;
+        url += `?ticket=${encodeURIComponent(ticket)}`;
+      }
       if (stopped) return;
-      retry = setTimeout(start, wait);
-      wait = Math.min(wait * 2, 15_000);
-    };
+      socket = new WebSocket(url);
+      socket.onopen = () => {
+        wait = 500;
+        tell({ type: "connected" });
+      };
+      socket.onmessage = (e) => tell(JSON.parse(e.data));
+      socket.onclose = () => {
+        if (stopped) return;
+        retry = setTimeout(() => void start(), wait);
+        wait = Math.min(wait * 2, 10_000);
+      };
+    } catch {
+      if (stopped) return;
+      retry = setTimeout(() => void start(), wait);
+      wait = Math.min(wait * 2, 10_000);
+    }
   };
-  start();
+
+  // Fallback poll only when WebSocket isn't open (e.g. restrictive network).
+  const fallback = setInterval(() => {
+    if (!document.hidden && socket?.readyState !== WebSocket.OPEN) tell({ type: "connected" });
+  }, 4_000);
+  const onShow = () => {
+    if (!document.hidden) tell({ type: "connected" });
+  };
+  document.addEventListener("visibilitychange", onShow);
+  void start();
+
   return () => {
     stopped = true;
     clearTimeout(retry);
+    clearInterval(fallback);
+    document.removeEventListener("visibilitychange", onShow);
     socket?.close();
   };
 }

@@ -5,7 +5,7 @@ import { Face } from "./Face.tsx";
 import { Problem, useAction } from "./ui.tsx";
 import { Write } from "./Write.tsx";
 
-const bands: Record<DistanceBand, string> = { nearby: "Nearby", area: "In your area", far: "Far away" };
+const bands: Record<DistanceBand, string> = { nearby: "Same city", area: "In your area", far: "Different city" };
 
 export function Search({ goToChat }: { goToChat: (id: string) => void }) {
   const [name, setName] = useState("");

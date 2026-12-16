@@ -122,7 +122,7 @@ test("a chat keeps the old username after a change, and after moving apart", asy
   const chat = await a.open(b);
   await accept(b, chat);
   await a.changeUsername();
-  await t.sql`update nearby.presence set cell = null where alias_id in (select id from identity.aliases where account_id = ${b.accountId})`;
+  await t.sql`update nearby.presence set city = null where alias_id in (select id from identity.aliases where account_id = ${b.accountId})`;
   assert.equal((await send(a, chat, "Still here")).statusCode, 200);
   const [theirs] = await b.chats();
   assert.equal(theirs!.username, old);
@@ -133,7 +133,7 @@ test("a chat keeps the old username after a change, and after moving apart", asy
 test("you can only write to people in your list", async () => {
   const [a, b] = await pair();
   const id = await a.find(b);
-  await t.sql`update nearby.presence set last_active = now() - interval '1 hour' where alias_id = ${id!}`;
+  await t.sql`update identity.aliases set retired_at = now() where id = ${id!}`;
   assert.equal((await a.post(`/api/nearby/${id}/chat`, { text: "Hi" })).statusCode, 404);
 });
 
@@ -183,6 +183,14 @@ test("messages arrive live for both people", async () => {
   const mine = (events: typeof forA) => events.flatMap((e) => (e.type === "message" ? [[e.message.text, e.message.mine]] : []));
   assert.deepEqual(mine(forA), [["Live!", true]]);
   assert.deepEqual(mine(forB), [["Live!", false]]);
+});
+
+test("single-use live ticket authenticates websocket connections", async () => {
+  const p = await t.join();
+  const { ticket } = (await p.post("/api/live/ticket")).json<{ ticket: string }>();
+  const socket = await t.app.injectWS(`/api/live?ticket=${encodeURIComponent(ticket)}`);
+  socket.terminate();
+  await assert.rejects(() => t.app.injectWS(`/api/live?ticket=${encodeURIComponent(ticket)}`));
 });
 
 test("new chats are limited per day", async () => {

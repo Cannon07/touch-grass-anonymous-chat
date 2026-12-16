@@ -1,8 +1,9 @@
+import { randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
-import { ABOUT_MAX, MESSAGE_MAX, OPENING_MAX, PHOTO_MAX_BYTES, REAL_NAME_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
+import { ABOUT_MAX, CITY_MAX, MESSAGE_MAX, OPENING_MAX, PHOTO_MAX_BYTES, REAL_NAME_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
 import * as accounts from "./accounts.ts";
 import { Chats } from "./chats.ts";
 import { config, rules } from "./config.ts";
@@ -29,15 +30,29 @@ const reportBody = z.object({
   note: z.string().trim().max(500).default(""),
 });
 
-function allowedOrigin(origin: string): boolean {
-  if (origin === config.webOrigin) return true;
+function allowedOrigin(origin: string, req: FastifyRequest): boolean {
+  if (config.webOrigin && origin === config.webOrigin) return true;
+  try {
+    const originHost = new URL(origin).host;
+    const rawHost = req.headers["x-forwarded-host"] ?? req.headers.host;
+    const requestHost = Array.isArray(rawHost) ? rawHost[0] : rawHost;
+    if (requestHost) {
+      if (originHost === requestHost) return true;
+      // Allow the paired web/api deployinn hostnames (e.g. touch-grass.deployinn.com -> touch-grass-api.deployinn.com).
+      if (originHost.endsWith(".deployinn.com") && originHost.replace(".deployinn.com", "-api.deployinn.com") === requestHost) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
   // alice.localhost and bob.localhost have separate cookies, so one browser can hold two people.
-  return config.devTools && /^http:\/\/([a-z0-9-]+\.)?localhost:5190$/.test(origin);
+  return config.devTools && /^http:\/\/([a-z0-9-]+\.)?localhost(:\d+)?$/.test(origin);
 }
 
 export async function buildApp(sql: Sql, options: Options) {
   // Request logging stays off: it would record IP addresses next to what people are doing.
-  const app = Fastify({ bodyLimit: 32 * 1024 });
+  const app = Fastify({ bodyLimit: 32 * 1024, trustProxy: true });
   const hub = new Hub();
   const chats = new Chats(sql, hub);
   await app.register(cookie);
@@ -56,7 +71,7 @@ export async function buildApp(sql: Sql, options: Options) {
   app.addHook("onRequest", async (req) => {
     const origin = req.headers.origin;
     const changesThings = req.method !== "GET" || req.headers.upgrade !== undefined;
-    if (changesThings && origin !== undefined && !allowedOrigin(origin)) {
+    if (changesThings && origin !== undefined && !allowedOrigin(origin, req)) {
       throw new UserError(403, "origin", "That request came from another site.");
     }
   });
@@ -105,7 +120,14 @@ export async function buildApp(sql: Sql, options: Options) {
 
   // You
 
+  app.get("/", async () => ({ ok: true }));
+  app.get("/api/health", async () => ({ ok: true }));
+
   app.get("/api/me", async (req) => accounts.getMe(sql, await who(req)));
+  app.get("/api/location/detect", async (req) => {
+    await who(req);
+    return accounts.detectCity(req.ip, req.headers);
+  });
   app.post("/api/me/age", async (req) => {
     const account = await who(req);
     const body = z.object({ birthDate: z.string().max(10), acceptTerms: z.literal(true) }).parse(req.body);
@@ -118,6 +140,18 @@ export async function buildApp(sql: Sql, options: Options) {
     await accounts.takeName(sql, account);
     return accounts.getMe(sql, account);
   });
+  for (const method of ["POST", "PUT"] as const) {
+    app.route({
+      method,
+      url: "/api/me/city",
+      handler: async (req) => {
+        const account = await who(req);
+        const { city } = z.object({ city: z.string().max(CITY_MAX) }).parse(req.body);
+        await accounts.setCity(sql, account, city);
+        return accounts.getMe(sql, account);
+      },
+    });
+  }
   app.put("/api/me/status", async (req) => {
     const account = await who(req);
     await setStatus(sql, account, z.object({ text: z.string().max(STATUS_MAX) }).parse(req.body).text);
@@ -148,8 +182,7 @@ export async function buildApp(sql: Sql, options: Options) {
   // Nearby, and people found by real name
 
 
-  app.post("/api/nearby", async (req) =>
-    getNearby(sql, await who(req), z.object({ cell: z.string().max(20) }).parse(req.body).cell));
+  app.post("/api/nearby", async (req) => getNearby(sql, await who(req)));
   app.post("/api/nearby/:id/chat", async (req) => {
     const account = await who(req);
     return chats.open(account, byId.parse(req.params).id, z.object({ text: text(OPENING_MAX) }).parse(req.body).text);
@@ -215,11 +248,34 @@ export async function buildApp(sql: Sql, options: Options) {
   });
 
   // Live updates. The server only ever sends; anything the client sends is ignored.
+  // A short-lived single-use ticket lets WebSockets connect directly to the API host when an HTTP proxy drops Upgrade headers.
+
+  const wsTickets = new Map<string, { accountId: string; expiresAt: number }>();
+  app.post("/api/live/ticket", async (req) => {
+    const accountId = await who(req);
+    const now = Date.now();
+    if (wsTickets.size > 1000) {
+      for (const [k, v] of wsTickets) if (v.expiresAt <= now) wsTickets.delete(k);
+    }
+    const ticket = randomBytes(24).toString("base64url");
+    wsTickets.set(ticket, { accountId, expiresAt: now + 30_000 });
+    return { ticket };
+  });
 
   const accountOf = new WeakMap<object, string>();
   app.get("/api/live", {
     websocket: true,
-    preValidation: async (req) => void accountOf.set(req, await who(req)),
+    preValidation: async (req) => {
+      const ticket = (req.query as { ticket?: string } | undefined)?.ticket;
+      if (ticket) {
+        const entry = wsTickets.get(ticket);
+        wsTickets.delete(ticket);
+        if (!entry || entry.expiresAt <= Date.now()) throw new UserError(401, "signed_out", "Sign in to continue.");
+        accountOf.set(req, entry.accountId);
+        return;
+      }
+      accountOf.set(req, await who(req));
+    },
   }, (socket, req) => {
     const remove = hub.add(accountOf.get(req)!, socket);
     const ping = setInterval(() => socket.ping(), 30_000);

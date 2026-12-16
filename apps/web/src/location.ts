@@ -1,45 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
-import { latLngToCell } from "h3-js";
-import { GRID_RESOLUTION } from "@touch-grass/shared";
-
-export type Place =
-  | { state: "unknown" | "asking" | "denied" | "failed" }
-  | { state: "known"; cell: string };
-
-const PRETEND = "pretend-cell";
-
-// The only place that sees coordinates. They become a cell about 1 km across before going anywhere.
-export const toCell = (lat: number, lng: number) => latLngToCell(lat, lng, GRID_RESOLUTION);
-
-export function usePlace() {
-  const [place, setPlace] = useState<Place>(() => {
-    const cell = sessionStorage.getItem(PRETEND);
-    return cell ? { state: "known", cell } : { state: "unknown" };
-  });
-
-  const locate = useCallback(() => {
-    if (sessionStorage.getItem(PRETEND)) return;
-    setPlace((p) => (p.state === "known" ? p : { state: "asking" }));
+/** Detects the user's city from browser geolocation via client-side reverse geocoding, never sending exact coordinates to our server. */
+export async function detectCityFromBrowser(): Promise<string> {
+  if (!("geolocation" in navigator)) {
+    throw new Error("Location is not available in this browser.");
+  }
+  const coords = await new Promise<GeolocationCoordinates>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const cell = toCell(coords.latitude, coords.longitude);
-        setPlace((p) => (p.state === "known" && p.cell === cell ? p : { state: "known", cell }));
+      (pos) => resolve(pos.coords),
+      (err) => {
+        reject(
+          new Error(
+            err.code === err.PERMISSION_DENIED
+              ? "Location permission was denied. Type your city below instead."
+              : "Couldn't get your location. Type your city below instead.",
+          ),
+        );
       },
-      (error) => setPlace((p) =>
-        error.code === error.PERMISSION_DENIED ? { state: "denied" } : p.state === "known" ? p : { state: "failed" }),
-      { enableHighAccuracy: false, maximumAge: 60_000, timeout: 15_000 },
+      { enableHighAccuracy: false, maximumAge: 300_000, timeout: 10_000 },
     );
-  }, []);
-
-  const pretend = useCallback((cell: string) => {
-    sessionStorage.setItem(PRETEND, cell);
-    setPlace({ state: "known", cell });
-  }, []);
-
-  // If permission was given before, don't make people press the button again.
-  useEffect(() => {
-    navigator.permissions?.query({ name: "geolocation" }).then((p) => p.state === "granted" && locate(), () => {});
-  }, [locate]);
-
-  return { place, locate, pretend };
+  });
+  const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(coords.latitude)}&longitude=${encodeURIComponent(coords.longitude)}&localityLanguage=en`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Couldn't look up your city. Type your city below instead.");
+  const data = (await res.json()) as { city?: string; locality?: string; principalSubdivision?: string };
+  const city = (data.city || data.locality || data.principalSubdivision || "").trim();
+  if (!city) throw new Error("Couldn't determine your city. Type it below instead.");
+  return city;
 }

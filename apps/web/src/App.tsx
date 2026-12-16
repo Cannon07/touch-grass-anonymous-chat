@@ -3,10 +3,9 @@ import type { Chat, Me } from "@touch-grass/shared";
 import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
-import { usePlace } from "./location.ts";
 import { Nearby } from "./Nearby.tsx";
 import { Search } from "./Search.tsx";
-import { Age, FindMe, Refused, SignIn, Username } from "./SignUp.tsx";
+import { Age, City, FindMe, Refused, SignIn, Username } from "./SignUp.tsx";
 import { Toast } from "./ui.tsx";
 import { You } from "./You.tsx";
 
@@ -28,7 +27,6 @@ export function App() {
   const [chats, setChats] = useState<Chat[] | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [toast, setToast] = useState<{ text: string } | null>(null);
-  const { place, locate, pretend } = usePlace();
   const [tab, chatId] = useHash();
   const [justJoined, setJustJoined] = useState(false);
 
@@ -83,7 +81,8 @@ export function App() {
     const { me } = session;
     if (me.stage === "age") return <Age onMe={setMe} />;
     if (me.stage === "refused") return <Refused onLogOut={logOut} />;
-    if (me.stage === "username") return <Username candidate={me.candidate} onMe={(next) => { setJustJoined(true); setMe(next); }} />;
+    if (me.stage === "username") return <Username candidate={me.candidate} onMe={setMe} />;
+    if (me.stage === "city") return <City onMe={(next) => { setJustJoined(true); setMe(next); }} />;
     if (justJoined) {
       return <FindMe onSkip={() => setJustJoined(false)} onMe={(next) => {
         setMe(next);
@@ -101,7 +100,7 @@ export function App() {
           {tab === "chats" ? <ChatList chats={chats} currentId={chatId} />
             : tab === "you" ? <You me={me} onMe={setMe} onLogOut={logOut} />
             : tab === "search" ? <Search goToChat={goToChat} />
-            : <Nearby me={me} onMe={setMe} place={place} locate={locate} refresh={refresh} goToChat={goToChat} />}
+            : <Nearby me={me} onMe={setMe} refresh={refresh} goToChat={goToChat} />}
           <nav aria-label="Main">
             {tabs.map(([key, label]) => (
               <a key={key} href={`#/${key}`} aria-current={tab === key ? "page" : undefined}>
@@ -119,12 +118,13 @@ export function App() {
     );
   }
 
-  const devTools = session.state === "in" ? session.me.devTools : import.meta.env.DEV;
+  const devTools = session.state === "in" ? session.me.devTools : import.meta.env.DEV || location.hostname.endsWith(".deployinn.com");
+  const city = session.state === "in" && session.me.stage === "ready" ? session.me.city : null;
   return (
     <Toast value={showToast}>
       {screen()}
       <div className="toast" role="status">{toast && <span>{toast.text}</span>}</div>
-      {devTools && <Dev cell={place.state === "known" ? place.cell : null} pretend={pretend} signedIn={ready}
+      {devTools && <Dev city={city} onCity={setMe} signedIn={ready}
         pending={session.state === "in" && session.me.stage === "ready" && session.me.profile.state === "pending"}
         onChanged={() => { setRefresh((n) => n + 1); loadMe(); }} />}
     </Toast>

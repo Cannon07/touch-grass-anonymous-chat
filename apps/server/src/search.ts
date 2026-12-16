@@ -1,11 +1,10 @@
-import { cellToParent, gridDistance } from "h3-js";
 import type { DistanceBand, SearchResults } from "@touch-grass/shared";
 import { blockedWith, hiddenFrom } from "./blocks.ts";
 import { rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
 import { withinLimit } from "./limits.ts";
-import { findAround } from "./nearby.ts";
+import { findInCity } from "./nearby.ts";
 import { realPerson, searchWords } from "./profiles.ts";
 
 interface Found {
@@ -57,33 +56,26 @@ export async function requireFound(db: Db, accountId: string, id: string): Promi
   return person;
 }
 
-async function activeCell(db: Db, accountId: string): Promise<string | null> {
-  const [row] = await db<{ cell: string | null }[]>`
-    select p.cell from nearby.presence p join identity.aliases al on al.id = p.alias_id
+async function activeCity(db: Db, accountId: string): Promise<string | null> {
+  const [row] = await db<{ city: string | null }[]>`
+    select p.city from nearby.presence p join identity.aliases al on al.id = p.alias_id
     where al.account_id = ${accountId} and al.retired_at is null
       and p.last_active > now() - make_interval(mins => ${rules.activeMinutes})`;
-  return row?.cell ?? null;
+  return row?.city ?? null;
 }
 
 export function band(a: string, b: string): DistanceBand {
-  let rings: number;
-  try {
-    rings = gridDistance(cellToParent(a, rules.distanceResolution), cellToParent(b, rules.distanceResolution));
-  } catch {
-    return "far"; // H3 can't compare cells that are very far apart.
-  }
-  return rings <= rules.distanceRings.nearby ? "nearby" : rings <= rules.distanceRings.area ? "area" : "far";
+  return a.trim().toLowerCase() === b.trim().toLowerCase() ? "nearby" : "far";
 }
 
 async function distances(sql: Sql, accountId: string, people: Found[]): Promise<Map<string, DistanceBand>> {
   const bands = new Map<string, DistanceBand>();
   const sharing = people.filter((p) => p.show_distance);
-  const mine = sharing.length > 0 ? await activeCell(sql, accountId) : null;
-  // With few people around, a band would make it easy to guess which nearby username is theirs.
-  if (!mine || !(await findAround(sql, accountId, mine))) return bands;
+  const mine = sharing.length > 0 ? await activeCity(sql, accountId) : null;
+  if (!mine || !(await findInCity(sql, accountId, mine))) return bands;
   for (const p of sharing) {
-    const theirs = await activeCell(sql, p.account_id);
-    if (!theirs || !(await findAround(sql, p.account_id, theirs))) continue;
+    const theirs = await activeCity(sql, p.account_id);
+    if (!theirs || !(await findInCity(sql, p.account_id, theirs))) continue;
     const [blockedMe] = await sql`select 1 from identity.blocks where blocker_id = ${p.account_id} and blocked_id = ${accountId}`;
     if (!blockedMe) bands.set(p.id, band(mine, theirs));
   }

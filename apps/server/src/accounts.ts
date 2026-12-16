@@ -3,8 +3,67 @@ import type { Me, Profile } from "@touch-grass/shared";
 import { config, rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
+import { withinLimit } from "./limits.ts";
 import { randomName } from "./names.ts";
 import { realPerson } from "./profiles.ts";
+
+const CITY_ALIASES: Record<string, string> = {
+  bangalore: "Bengaluru",
+  bombay: "Mumbai",
+  calcutta: "Kolkata",
+  madras: "Chennai",
+  "new york city": "New York",
+  nyc: "New York",
+};
+
+export function normaliseCity(input: string): string {
+  const clean = input.normalize("NFC").trim().replace(/\s+/g, " ");
+  if (clean.length < 2 || clean.length > 80 || !/^\p{L}[\p{L}\p{M}\s.'’-]*$/u.test(clean)) {
+    throw new UserError(422, "city", "Enter a valid city name.");
+  }
+  return CITY_ALIASES[clean.toLowerCase()] ?? clean;
+}
+
+function isPublicIp(ip: string): boolean {
+  const clean = ip.replace(/^::ffff:/, "");
+  if (!clean || clean === "::1" || clean.startsWith("127.") || clean.startsWith("10.") || clean.startsWith("192.168.")) return false;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(clean)) return false;
+  return true;
+}
+
+export async function detectCity(
+  ip: string,
+  headers: Record<string, string | string[] | undefined>,
+): Promise<{ city: string | null; source: "header" | "ip" | "none" }> {
+  const cfHeader = headers["cf-ipcity"];
+  const rawHeader = Array.isArray(cfHeader) ? cfHeader[0] : cfHeader;
+  if (rawHeader) {
+    try {
+      const decoded = decodeURIComponent(rawHeader);
+      return { city: normaliseCity(decoded), source: "header" };
+    } catch {
+      // Ignore malformed header values and fall back to IP lookup.
+    }
+  }
+  const cleanIp = ip.replace(/^::ffff:/, "");
+  if (!isPublicIp(cleanIp)) return { city: null, source: "none" };
+  for (const url of [
+    `https://freeipapi.com/api/json/${encodeURIComponent(cleanIp)}`,
+    `https://ipwho.is/${encodeURIComponent(cleanIp)}`,
+  ]) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { cityName?: string; city?: string; success?: boolean };
+      if (data.success === false) continue;
+      const candidate = data.cityName ?? data.city;
+      if (candidate) return { city: normaliseCity(candidate), source: "ip" };
+    } catch {
+      // Try next provider or let the user confirm/enter a city.
+    }
+  }
+  return { city: null, source: "none" };
+}
 
 export const hash = (kind: string, value: string) => createHmac("sha256", config.hashSecret).update(`${kind}:${value}`).digest();
 
@@ -81,7 +140,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
   const devTools = config.devTools;
   const [row] = await sql<
     {
-      adult: boolean; refused: boolean; candidate_name: string | null; name: string | null;
+      adult: boolean; refused: boolean; candidate_name: string | null; name: string | null; city: string | null;
       changeable_at: Date | null; visible_from: Date | null; status: string | null;
       profile_state: "pending" | "declined" | "verified" | null;
       real_name: string; about: string; photo: Buffer | null; searchable: boolean; show_distance: boolean; search_when_verified: boolean;
@@ -89,7 +148,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
   >`
     select a.adult_declared_at is not null as adult,
       coalesce(a.refused_until > current_date, false) as refused,
-      a.candidate_name, al.name,
+      a.candidate_name, al.name, a.city,
       al.created_at + make_interval(hours => ${rules.usernameChangeHours}) as changeable_at,
       case when al.visible_from > now() then al.visible_from end as visible_from,
       case when p.status_expires_at > now() then p.status end as status,
@@ -103,6 +162,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
   if (row.refused) return { stage: "refused", devTools };
   if (!row.adult) return { stage: "age", devTools };
   if (!row.name) return { stage: "username", candidate: row.candidate_name ?? (await shuffleName(sql, accountId)), devTools };
+  if (!row.city) return { stage: "city", devTools };
   const profile: Profile = !row.profile_state
     ? { state: "none" }
     : row.profile_state !== "verified"
@@ -112,6 +172,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
     stage: "ready",
     profile,
     username: row.name,
+    city: row.city,
     status: row.status,
     changeableAt: row.changeable_at!.toISOString(),
     visibleFrom: row.visible_from?.toISOString() ?? null,
@@ -191,6 +252,29 @@ export async function currentAlias(db: Db, accountId: string): Promise<Alias> {
     select id, name from identity.aliases where account_id = ${accountId} and kind = 'nearby' and retired_at is null`;
   if (!alias) throw new UserError(403, "not_ready", "Finish signing up first.");
   return alias;
+}
+
+export async function setCity(sql: Sql, accountId: string, input: string, bypassLimit = false): Promise<string> {
+  const alias = await currentAlias(sql, accountId);
+  const city = normaliseCity(input);
+  await sql.begin(async (tx) => {
+    const [before] = await tx<{ city: string | null }[]>`select city from identity.accounts where id = ${accountId} for update`;
+    const moved = !!before?.city && before.city.toLowerCase() !== city.toLowerCase();
+    if (moved && !bypassLimit && !(await withinLimit(tx, accountId, "move", rules.movesPerHour, 1))) {
+      throw new UserError(429, "too_many_moves", "You've changed cities too many times recently. Try again later.");
+    }
+    await tx`update identity.accounts set city = ${city} where id = ${accountId}`;
+    await tx`
+      insert into nearby.presence (alias_id, city, last_active) values (${alias.id}, ${city}, now())
+      on conflict (alias_id) do update set city = excluded.city, last_active = now()`;
+  });
+  return city;
+}
+
+export async function currentCity(db: Db, accountId: string): Promise<string> {
+  const [row] = await db<{ city: string | null }[]>`select city from identity.accounts where id = ${accountId}`;
+  if (!row?.city) throw new UserError(403, "no_city", "Set your city first.");
+  return row.city;
 }
 
 /** A name used for one search chat only, so the person it reaches can't match it to the nearby list. */

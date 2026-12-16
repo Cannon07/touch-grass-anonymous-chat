@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { cellToLatLng, gridRing, latLngToCell } from "h3-js";
 import { rules } from "../src/config.ts";
-import { park, setUp } from "./helpers.ts";
+import { setUp } from "./helpers.ts";
 
 let t: Awaited<ReturnType<typeof setUp>>;
 before(async () => { t = await setUp(); });
@@ -12,95 +11,82 @@ after(async () => {
 });
 
 // Each test gets its own city, so that crowds don't mix.
-let city = 0;
-const newCity = () => latLngToCell(10 + city++ * 2, 20, 8);
+let cityCount = 0;
+const newCity = () => `City${String.fromCharCode(65 + (cityCount++ % 26))}${cityCount}`;
 
-test("below 20 people, the list says only that there aren't enough", async () => {
-  const cell = newCity();
-  const p = await t.join(cell);
-  await t.crowd(19, cell);
-  assert.deepEqual(await p.nearby(cell), { enough: false, needed: 20 });
-  await t.crowd(1, cell);
-  const list = await p.nearby(cell);
-  assert.ok(list.enough && list.total === 20 && list.withinKm === 1);
+test("city proximity prefers same city and falls back to other cities when local city is empty", async () => {
+  const [cityA, cityB] = [newCity(), newCity()];
+  const p = await t.join(cityA);
+  const q = await t.join(cityB);
+  const fallback = await p.nearby();
+  assert.ok(fallback.enough && fallback.scope === "anywhere" && fallback.people.some((x) => x.name === q.username));
+  const localUser = await t.join(cityA);
+  const localList = await p.nearby();
+  assert.ok(localList.enough && localList.scope === "city" && localList.city === cityA);
+  assert.ok(localList.people.some((x) => x.name === localUser.username));
+  assert.ok(!localList.people.some((x) => x.name === q.username));
 });
 
-test("the area widens until it finds enough people, up to 10 km", async () => {
-  const cell = newCity();
-  const p = await t.join(cell);
-  await t.crowd(5, cell);
-  await t.crowd(15, gridRing(cell, 6)[0]);
-  const list = await p.nearby(cell);
-  assert.ok(list.enough && list.withinKm === 6 && list.total === 20);
-
-  const far = newCity();
-  const q = await t.join(far);
-  await t.crowd(20, gridRing(far, rules.maxRings + 1)[0]);
-  assert.deepEqual(await q.nearby(far), { enough: false, needed: 20 });
+test("shows up to 20 people as a mixture of most active and randomized", async () => {
+  const city = newCity();
+  const p = await t.join(city);
+  await t.crowd(25, city);
+  const list = await p.nearby();
+  assert.ok(list.enough && list.total === 25 && list.people.length === 20);
 });
 
 test("entries carry nothing about distance, activity or location", async () => {
-  const cell = newCity();
-  const p = await t.join(cell);
-  await t.crowd(20, cell);
-  const list = await p.nearby(cell);
+  const city = newCity();
+  const p = await t.join(city);
+  await t.crowd(2, city);
+  const list = await p.nearby();
   assert.ok(list.enough);
   for (const person of list.people) assert.deepEqual(Object.keys(person).sort(), ["chatId", "id", "name", "status"]);
-  assert.ok(!JSON.stringify(list).includes(cell));
+  assert.ok(!JSON.stringify(list.people).includes(city));
 });
 
-test("you aren't in your own list, and inactive people drop out", async () => {
-  const cell = newCity();
-  const p = await t.join(cell);
-  const q = await t.join(cell);
-  await t.crowd(20, cell);
-  assert.equal(await p.find(p, cell), undefined);
-  assert.ok(await p.find(q, cell));
-  await t.sql`update nearby.presence set last_active = now() - interval '31 minutes'
+test("you aren't in your own list, and users remain visible even after 30 minutes", async () => {
+  const city = newCity();
+  const p = await t.join(city);
+  const q = await t.join(city);
+  assert.equal(await p.find(p), undefined);
+  assert.ok(await p.find(q));
+  await t.sql`update nearby.presence set last_active = now() - interval '2 days'
     where alias_id in (select id from identity.aliases where account_id = ${q.accountId})`;
-  assert.equal(await p.find(q, cell), undefined);
+  assert.ok(await p.find(q));
 });
 
-test("only coarse cells are accepted, so precise locations can't be sent by mistake", async () => {
-  const p = await t.join();
-  const [lat, lng] = cellToLatLng(park);
-  assert.equal((await p.post("/api/nearby", { cell: latLngToCell(lat, lng, 12) })).statusCode, 422);
-  assert.equal((await p.post("/api/nearby", { cell: "nonsense" })).statusCode, 422);
-});
-
-test("jumping around the map stops working", async () => {
+test("invalid city names are rejected, and changing city is rate-limited", async () => {
   const [a, b] = [newCity(), newCity()];
   const p = await t.join(a);
-  await t.crowd(20, b);
+  assert.equal((await p.call("PUT", "/api/me/city", { city: "123" })).statusCode, 422);
   for (let i = 0; i < rules.movesPerHour / 2; i++) {
-    await p.nearby(b);
-    await p.nearby(a);
+    assert.equal((await p.call("PUT", "/api/me/city", { city: b })).statusCode, 200);
+    assert.equal((await p.call("PUT", "/api/me/city", { city: a })).statusCode, 200);
   }
-  assert.deepEqual(await p.nearby(b), { enough: false, needed: 20 });
+  assert.equal((await p.call("PUT", "/api/me/city", { city: b })).statusCode, 429);
 });
 
 test("a new username appears after a delay, without the old status", async () => {
-  const cell = newCity();
-  const p = await t.join(cell);
-  const q = await t.join(cell);
-  await t.crowd(20, cell);
+  const city = newCity();
+  const p = await t.join(city);
+  const q = await t.join(city);
   await q.call("PUT", "/api/me/status", { text: "Reading by the lake" });
   const old = { username: q.username };
-  assert.ok(await p.find(old, cell));
+  assert.ok(await p.find(old));
   const me = await q.changeUsername();
   assert.ok(me.stage === "ready" && me.status === null && me.visibleFrom !== null);
-  await q.nearby(cell);
-  assert.equal(await p.find(old, cell), undefined, "the old name is gone");
-  assert.equal(await p.find(q, cell), undefined, "the new name isn't there yet");
+  await q.nearby();
+  assert.equal(await p.find(old), undefined, "the old name is gone");
+  assert.equal(await p.find(q), undefined, "the new name isn't there yet");
   await t.sql`update identity.aliases set visible_from = now() where account_id = ${q.accountId} and retired_at is null`;
-  assert.ok(await p.find(q, cell));
+  assert.ok(await p.find(q));
 });
 
 test("statuses are screened and expire", async () => {
-  const cell = newCity();
-  const p = await t.join(cell);
-  const q = await t.join(cell);
-  await t.crowd(20, cell);
+  const city = newCity();
+  const p = await t.join(city);
+  const q = await t.join(city);
   const set = (text: string) => q.call("PUT", "/api/me/status", { text });
   for (const bad of ["see mysite.com", "call 07700 900123", "I'm @quinn on there", "add my snapchat", "I will find you", "x".repeat(81)]) {
     assert.equal((await set(bad)).statusCode, 422, bad);
@@ -110,7 +96,7 @@ test("statuses are screened and expire", async () => {
   }
   await set("Anyone for coffee?");
   const status = async () => {
-    const list = await p.nearby(cell);
+    const list = await p.nearby();
     return list.enough && list.people.find((x) => x.name === q.username)?.status;
   };
   assert.equal(await status(), "Anyone for coffee?");

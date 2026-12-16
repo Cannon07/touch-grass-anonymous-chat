@@ -1,7 +1,6 @@
-import { latLngToCell } from "h3-js";
 import type { LightMyRequestResponse } from "fastify";
 import type { WebSocket } from "ws";
-import { GRID_RESOLUTION, type Chat, type Me, type Nearby, type SearchResults, type ServerEvent } from "@touch-grass/shared";
+import type { Chat, Me, Nearby, SearchResults, ServerEvent } from "@touch-grass/shared";
 import { buildApp } from "../src/app.ts";
 import { rules } from "../src/config.ts";
 import { finishVerification } from "../src/profiles.ts";
@@ -10,7 +9,7 @@ import { connect, migrate } from "../src/db.ts";
 const admin = "postgres://touchgrass:local-only@127.0.0.1:5440/touchgrass";
 const TEST_DB = "touchgrass_test";
 
-export const park = latLngToCell(51.5073, -0.1657, GRID_RESOLUTION);
+export const park = "London";
 
 export async function setUp(options: { devTools?: boolean; skipLoginCode?: boolean } = {}) {
   const root = connect(admin);
@@ -58,11 +57,11 @@ export async function setUp(options: { devTools?: boolean; skipLoginCode?: boole
       return res;
     }
     me = async () => (await this.get("/api/me")).json<Me>();
-    nearby = async (cell = park) => (await this.post("/api/nearby", { cell })).json<Nearby>();
+    nearby = async () => (await this.post("/api/nearby")).json<Nearby>();
     chats = async () => (await this.get("/api/chats")).json<Chat[]>();
     /** The ID this person's list shows for someone, or undefined if they aren't in it. */
-    async find(other: { username: string }, cell = park) {
-      const list = await this.nearby(cell);
+    async find(other: { username: string }) {
+      const list = await this.nearby();
       return list.enough ? list.people.find((p) => p.name === other.username)?.id : undefined;
     }
     async open(other: Person, text = "Hello there"): Promise<string> {
@@ -95,14 +94,17 @@ export async function setUp(options: { devTools?: boolean; skipLoginCode?: boole
     }
   }
 
-  async function join(cell: string | null = park): Promise<Person> {
+  async function join(city: string | null = park): Promise<Person> {
     const person = new Person();
     people.push(person);
     await person.logIn();
     await person.post("/api/me/age", { birthDate: "1990-05-17", acceptTerms: true });
-    const me = (await person.post("/api/me/username")).json<Me>();
-    if (me.stage === "ready") person.username = me.username;
-    if (cell) await person.nearby(cell);
+    await person.post("/api/me/username");
+    const me = city ? (await person.post("/api/me/city", { city })).json<Me>() : await person.me();
+    if (me.stage === "ready") {
+      person.username = me.username;
+      await person.nearby();
+    }
     return person;
   }
 
@@ -110,7 +112,7 @@ export async function setUp(options: { devTools?: boolean; skipLoginCode?: boole
     app, sql, join,
     newcomer: () => { const p = new Person(); people.push(p); return p; },
     /** Enough other people for the list to open up. */
-    crowd: async (count = rules.crowdMinimum, cell = park) => { for (let i = 0; i < count; i++) await join(cell); },
+    crowd: async (count = rules.crowdMinimum, city = park) => { for (let i = 0; i < count; i++) await join(city); },
     /** No browser was ever sent anyone's account ID or phone number, including its own. */
     leaks(): string[] {
       const found: string[] = [];

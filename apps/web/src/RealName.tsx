@@ -95,7 +95,7 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
       <label className="check">
         <input type="checkbox" role="switch" disabled={busy || !profile.searchable} checked={profile.showDistance}
           onChange={(e) => save({ showDistance: e.target.checked }, e.target.checked ? "Rough distance is now shown" : "Distance is hidden")} />
-        <span>Show roughly how far away I am<small>Anyone who finds you sees "Nearby", "In your area" or "Far away" while you're using the app. They could be anonymous, so leave this off if you're unsure.</small></span>
+        <span>Show roughly how far away I am<small>Anyone who finds you sees "Same city" or "Different city" while you're using the app. They could be anonymous, so leave this off if you're unsure.</small></span>
       </label>
     </div>
   );

@@ -68,7 +68,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   }, [id]);
   useEffect(load, [load, state]);
   useEffect(() => subscribe((event) => {
-    if (event.type === "connected") load();
+    if (event.type === "connected" || event.type === "chats") load();
     if (event.type === "message" && event.chatId === id) {
       // Messages we send arrive here too, and again as the reply to the request.
       setMessages((all) => (all?.some((m) => m.id === event.message.id) ? all : [...(all ?? []), event.message]));
