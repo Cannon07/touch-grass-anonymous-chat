@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { REPORT_REASONS, type ReportReason } from "@touch-grass/shared";
 import { api, explain, type Target } from "./api.ts";
+import { CloseIcon } from "./Identity.tsx";
 
 export const Toast = createContext<(text: string) => void>(() => {});
 export const useToast = () => useContext(Toast);
@@ -42,7 +43,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <button type="button" className="quiet" onClick={onClose}>Close</button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
         </header>
         {children}
       </div>
@@ -67,11 +68,12 @@ export function Safety({ target, doing, onClose, onBlocked }: {
         <p>If they also use another name here, it may still show up, but nothing you send each other will arrive. We don't tell you which name, because that would reveal who they are.</p>
         <p>You can't undo this yet.</p>
         <Problem text={error} />
-        <button className="main" disabled={busy} onClick={() => run(async () => {
+        <button className="danger" disabled={busy} onClick={() => run(async () => {
           await api.block(target);
           toast(`Blocked ${target.name}`);
           onBlocked();
         })}>Block {target.name}</button>
+        <button className="second" disabled={busy} onClick={onClose}>Not yet</button>
       </Dialog>
     );
   }
@@ -108,7 +110,7 @@ export function Safety({ target, doing, onClose, onBlocked }: {
         </label>
         <p className="hint">{target.kind === "chats" ? "We keep a copy of the recent messages so we can review them." : "We keep a note of who they are so we can review it."} They won't be told who reported them.</p>
         <Problem text={error} />
-        <button className="main" disabled={busy || !reason}>Send report</button>
+        <button className="danger" disabled={busy || !reason}>Send report</button>
       </form>
     </Dialog>
   );

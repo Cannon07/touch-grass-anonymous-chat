@@ -1,19 +1,18 @@
 import { PHOTO_SIZE, type Chat, type RealPerson } from "@touch-grass/shared";
-import { Grass } from "./Grass.tsx";
+import { AnonymousAvatar, IllustratedAvatar } from "./Identity.tsx";
 
-/** A real person: their photo, or a name plate with their initial. Plants are only for usernames. */
+/** A real person, in focus: their photo, or their assigned illustration. */
 export function Face({ person, size = 44 }: { person: Pick<RealPerson, "name" | "photo">; size?: number }) {
-  const style = { width: size, height: size, fontSize: size * 0.45 };
   return person.photo
-    ? <img className="face" style={style} src={person.photo} alt="" />
-    : <span className="face" style={style} aria-hidden="true">{[...person.name][0]}</span>;
+    ? <img className="face revealed" style={{ width: size, height: size }} src={person.photo} alt="" />
+    : <IllustratedAvatar name={person.name} size={size} />;
 }
 
 /** What to call the other person: their real name once you may know it, otherwise their username. */
 export const nameOf = (chat: Chat): string => chat.person?.name ?? chat.username!;
 
 export const Avatar = ({ chat, size }: { chat: Chat; size: number }) =>
-  chat.person ? <Face person={chat.person} size={size} /> : <Grass name={chat.username!} size={size} />;
+  chat.person ? <Face person={chat.person} size={size} /> : <AnonymousAvatar name={chat.username!} size={size} />;
 
 /** Crops to a small square and re-encodes, which also strips the location and camera details photos carry. */
 export async function toSmallJpeg(file: File): Promise<string> {

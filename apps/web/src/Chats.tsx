@@ -2,14 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { MESSAGE_MAX, type Chat, type Me, type Message } from "@touch-grass/shared";
 import { api, explain, subscribe } from "./api.ts";
 import { Avatar, nameOf } from "./Face.tsx";
+import { BackIcon, BanIcon, EyeIcon, EyeOffIcon, FlagIcon, LogoMark, MoreIcon, SendIcon, TrashIcon } from "./Identity.tsx";
 import { Reveal, type RevealStep } from "./Reveal.tsx";
 import { Dialog, Problem, Safety, useAction, useToast, when } from "./ui.tsx";
 
-function Row({ chat, current }: { chat: Chat; current: boolean }) {
+function Row({ chat, current, request = false }: { chat: Chat; current: boolean; request?: boolean }) {
   return (
     <li>
-      <a href={`#/chats/${chat.id}`} aria-current={current ? "page" : undefined}>
-        <Avatar chat={chat} size={44} />
+      <a className={request ? "request-row" : undefined} href={`#/chats/${chat.id}`} aria-current={current ? "page" : undefined}>
+        <Avatar chat={chat} size={48} />
         <span>
           <strong>{nameOf(chat)}</strong>
           <span>{chat.state === "sent" ? `Sent: ${chat.lastText}` : chat.lastText}</span>
@@ -29,22 +30,27 @@ export function ChatList({ chats, currentId }: { chats: Chat[] | null; currentId
   const rest = chats?.filter((c) => c.state !== "request") ?? [];
   return (
     <section className="pane chats">
-      <h1>Chats</h1>
+      {chats === null && <div className="skeleton" aria-label="Loading chats"><span /><span /><span /></div>}
       {requests.length > 0 && <>
         <h2>Waiting for your answer</h2>
-        <ul className="people">{requests.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>
+        <ul className="people">{requests.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} request />)}</ul>
       </>}
       {searched.length > 0 && <>
         <h2>From people who looked you up</h2>
         <p className="hint">They know who you are. You don't know who they are.</p>
-        <ul className="people">{searched.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>
+        <ul className="people">{searched.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} request />)}</ul>
       </>}
       {requests.length + searched.length > 0 && rest.length > 0 && <h2>Your chats</h2>}
       {rest.length > 0 && <ul className="people">{rest.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>}
       {chats?.length === 0 && (
-        <div className="empty">
-          <p>No chats yet. Pick someone nearby and say hello.</p>
-          <a className="main" href="#/nearby">See who's nearby</a>
+        <div className="empty designed">
+          <LogoMark size={48} />
+          <strong>No chats yet</strong>
+          <p>Pick someone nearby, or message someone you know. They see a made-up name until you reveal yourself.</p>
+          <div className="row">
+            <a className="main small" href="#/nearby">See who's nearby</a>
+            <a className="second small" href="#/search">Search by name</a>
+          </div>
         </div>
       )}
     </section>
@@ -56,10 +62,11 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [doing, setDoing] = useState<"menu" | "report" | "block" | "delete" | RevealStep | null>(null);
-  const [notNow, setNotNow] = useState(false);
+  const [doing, setDoing] = useState<"report" | "block" | "delete" | RevealStep | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const { busy, error, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
+  const menuWrap = useRef<HTMLSpanElement>(null);
   const { id, state } = chat;
   const name = nameOf(chat);
 
@@ -67,6 +74,20 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
     api.messages(id).then((m) => { setMessages(m); setLoadError(null); }, (e) => setLoadError(explain(e)));
   }, [id]);
   useEffect(load, [load, state]);
+  useEffect(() => { setMenuOpen(false); }, [id]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    const onPointer = (e: PointerEvent) => {
+      if (!menuWrap.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menuOpen]);
   useEffect(() => subscribe((event) => {
     if (event.type === "connected" || event.type === "chats") load();
     if (event.type === "message" && event.chatId === id) {
@@ -115,17 +136,73 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   return (
     <section className="conversation" aria-label={`Chat with ${name}`}>
       <header>
-        <button className="quiet back" onClick={leave}>Back</button>
+        <button className="icon-btn back" onClick={leave} aria-label="Back to chats"><BackIcon /></button>
         <Avatar chat={chat} size={40} />
         <div>
           <h1>{name}</h1>
-          {chat.person && chat.username && <span>Here as {chat.username}. </span>}
-          <span>{chat.youAreKnown ? "They know who you are" : `They know you as ${chat.youAre}`}</span>
+          <span>{chat.person
+            ? chat.username ? `You know who they are · here as ${chat.username}` : "You know who they are"
+            : chat.username ? `Anonymous as ${chat.username}` : "Anonymous"}</span>
         </div>
-        <button className="quiet" onClick={() => setDoing("menu")}>Options</button>
+        <span className="chat-menu-wrap" ref={menuWrap}>
+          <button className="icon-btn" onClick={() => setMenuOpen((open) => !open)}
+            aria-label="Chat options" aria-haspopup="menu" aria-expanded={menuOpen}><MoreIcon /></button>
+          {menuOpen && (
+            <>
+              <span className="chat-menu" role="menu" aria-label={`Options for ${name}`}>
+                {state === "open" && !chat.youAreKnown && (
+                  <>
+                    <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("reveal"); }}>
+                      <EyeIcon /> Reveal yourself
+                    </button>
+                  </>
+                )}
+                <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("report"); }}>
+                  <FlagIcon /> Report {name}
+                </button>
+                <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("block"); }}>
+                  <BanIcon /> Block {name}
+                </button>
+                {state === "open" && (
+                  <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("delete"); }}>
+                    <TrashIcon /> Delete chat
+                  </button>
+                )}
+              </span>
+            </>
+          )}
+        </span>
       </header>
+      {(state === "open" || state === "sent") && (
+        chat.youAreKnown ? (
+          <div className="identity-bar known">
+            <EyeIcon />
+            <p><strong>{name}</strong> knows who you are.</p>
+          </div>
+        ) : (
+          <div className="identity-bar">
+            <EyeOffIcon />
+            <p>You're anonymous as <strong>{chat.youAre}</strong>.{state === "sent" ? " You can reveal yourself if they accept." : ` ${name} doesn't know it's you yet.`}</p>
+            {state === "open" && (
+              <span className="row">
+                <button className="main small reveal-btn" onClick={() => setDoing("reveal")}>Reveal</button>
+              </span>
+            )}
+          </div>
+        )
+      )}
+      {state === "open" && !chat.person && chat.username && chat.youAreKnown && (
+        <div className="identity-bar">
+          <EyeOffIcon />
+          <p><strong>{chat.username}</strong> is still anonymous to you.</p>
+        </div>
+      )}
       <div className="messages" role="log">
         <Problem text={loadError} />
+        {messages === null && !loadError && <div className="skeleton" aria-label="Loading messages"><span /><span /></div>}
+        {chat.person && chat.username && (
+          <p className="system-pill">{chat.username} is {chat.person.name}</p>
+        )}
         {messages?.map((m, i) => (
           <div key={m.id} className={m.mine ? "message mine" : "message"}>
             <p>{m.text}</p>
@@ -136,61 +213,40 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
       </div>
       <footer>
         <Problem text={error} />
-        {chat.offer === "theirs" && !notNow && (
-          <div className="offer">
-            <p>{name} is offering to swap names. You'd both see who the other is.</p>
-            <div className="row">
-              <button className="main small" onClick={() => setDoing("swap")}>Swap names</button>
-              <button className="quiet" onClick={() => setNotNow(true)}>Not now</button>
-            </div>
-          </div>
-        )}
-        {chat.offer === "mine" && (
-          <div className="offer">
-            <p>You offered to swap names. Nothing shows unless {name} accepts.</p>
-            <button className="quiet" disabled={busy} onClick={() => run(async () => { await api.withdrawOffer(id); reload(); })}>Withdraw offer</button>
-          </div>
-        )}
         {state === "open" && (
           <form onSubmit={send}>
             <textarea aria-label={`Message ${name}`} placeholder="Write a message" rows={1} maxLength={MESSAGE_MAX} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
-            <button className="main" disabled={busy || !text.trim()}>Send</button>
+            <button className="send-btn" disabled={busy || !text.trim()} aria-label="Send message"><SendIcon /></button>
           </form>
         )}
-        {state === "sent" && <p className="hint">Sent. You can write again if {name} accepts.</p>}
-        {state === "request" && <>
-          <p>{chat.kind === "search" ? `Someone looked you up and wants to chat anonymously as ${name}.` : `Someone nearby wants to chat anonymously as ${name}.`} If you ignore them, they won't be told.</p>
-          <div className="row">
-            <button className="main" disabled={busy} onClick={() => answer("accept")}>Accept</button>
-            <button className="second" disabled={busy} onClick={() => answer("ignore")}>Ignore</button>
-            <button className="quiet" onClick={() => setDoing("block")}>Block</button>
+        {state === "sent" && (
+          <div className="request-card">
+            <p><strong>Sent.</strong> You can write again if {name} accepts. Until then, you stay anonymous as {chat.youAre}.</p>
           </div>
-        </>}
+        )}
+        {state === "request" && (
+          <div className="request-card">
+            <p>{chat.kind === "search" ? `Someone looked you up and wants to chat anonymously as ${name}.` : `Someone nearby wants to chat anonymously as ${name}.`} Accepting lets you both keep talking. If you ignore them, they won't be told.</p>
+            <div className="row">
+              <button className="main" disabled={busy} onClick={() => answer("accept")}>Accept</button>
+              <button className="second" disabled={busy} onClick={() => answer("ignore")}>Ignore</button>
+              <button className="quiet danger-text" onClick={() => setDoing("block")}>Block</button>
+            </div>
+          </div>
+        )}
       </footer>
-      {doing === "menu" && (
-        <Dialog title={name} onClose={() => setDoing(null)}>
-          <div className="menu">
-            {state === "open" && !chat.youAreKnown && <button className="second" onClick={() => setDoing("reveal")}>Tell them who you are</button>}
-            {chat.canOffer && <button className="second" onClick={() => setDoing("offer")}>Offer to swap names</button>}
-            {chat.offer === "theirs" && <button className="second" onClick={() => setDoing("swap")}>Accept their offer to swap names</button>}
-            <button className="second" onClick={() => setDoing("report")}>Report {name}</button>
-            <button className="second" onClick={() => setDoing("block")}>Block {name}</button>
-            {state === "open" && <button className="second" onClick={() => setDoing("delete")}>Delete this chat</button>}
-          </div>
-        </Dialog>
-      )}
       {doing === "delete" && (
         <Dialog title="Delete this chat?" onClose={() => setDoing(null)}>
           <p>It disappears for both of you, and can't be brought back.</p>
           <Problem text={error} />
-          <button className="main" disabled={busy} onClick={() => run(async () => {
+          <button className="danger" disabled={busy} onClick={() => run(async () => {
             await api.remove(id);
             toast("Chat deleted");
             leave();
           })}>Delete for both of us</button>
         </Dialog>
       )}
-      {(doing === "reveal" || doing === "offer" || doing === "swap") && (
+      {doing === "reveal" && (
         <Reveal step={doing} chat={chat} me={me} onClose={() => setDoing(null)} onDone={reload} />
       )}
       {(doing === "report" || doing === "block") && (
