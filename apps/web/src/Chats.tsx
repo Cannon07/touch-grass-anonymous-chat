@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { MESSAGE_MAX, type Chat, type Me, type Message } from "@touch-grass/shared";
 import { api, explain, subscribe } from "./api.ts";
 import { Avatar, nameOf } from "./Face.tsx";
-import { BackIcon, EyeIcon, EyeOffIcon, LogoMark, MoreIcon, SendIcon } from "./Identity.tsx";
+import { BackIcon, BanIcon, EyeIcon, EyeOffIcon, FlagIcon, LogoMark, MoreIcon, SendIcon, SwapIcon, TrashIcon } from "./Identity.tsx";
 import { Reveal, type RevealStep } from "./Reveal.tsx";
 import { Dialog, Problem, Safety, useAction, useToast, when } from "./ui.tsx";
 
@@ -62,7 +62,8 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [doing, setDoing] = useState<"menu" | "report" | "block" | "delete" | RevealStep | null>(null);
+  const [doing, setDoing] = useState<"report" | "block" | "delete" | RevealStep | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [notNow, setNotNow] = useState(false);
   const { busy, error, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
@@ -73,6 +74,13 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
     api.messages(id).then((m) => { setMessages(m); setLoadError(null); }, (e) => setLoadError(explain(e)));
   }, [id]);
   useEffect(load, [load, state]);
+  useEffect(() => { setMenuOpen(false); }, [id]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
   useEffect(() => subscribe((event) => {
     if (event.type === "connected" || event.type === "chats") load();
     if (event.type === "message" && event.chatId === id) {
@@ -129,7 +137,43 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
             ? chat.username ? `You know who they are · here as ${chat.username}` : "You know who they are"
             : chat.username ? `Anonymous as ${chat.username}` : "Anonymous"}</span>
         </div>
-        <button className="icon-btn" onClick={() => setDoing("menu")} aria-label="Chat options"><MoreIcon /></button>
+        <span className="chat-menu-wrap">
+          <button className="icon-btn" onClick={() => setMenuOpen((open) => !open)}
+            aria-label="Chat options" aria-haspopup="menu" aria-expanded={menuOpen}><MoreIcon /></button>
+          {menuOpen && (
+            <>
+              <span className="chat-menu-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+              <span className="chat-menu" role="menu" aria-label={`Options for ${name}`}>
+                {chat.offer === "theirs" && (
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("swap"); }}>
+                    <SwapIcon /> Accept their offer to swap names
+                  </button>
+                )}
+                {state === "open" && !chat.youAreKnown && (
+                  <>
+                    <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("reveal"); }}>
+                      <EyeIcon /> Reveal yourself
+                    </button>
+                    <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("offer"); }}>
+                      <SwapIcon /> Offer to swap names
+                    </button>
+                  </>
+                )}
+                <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("report"); }}>
+                  <FlagIcon /> Report {name}
+                </button>
+                <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("block"); }}>
+                  <BanIcon /> Block {name}
+                </button>
+                {state === "open" && (
+                  <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("delete"); }}>
+                    <TrashIcon /> Delete chat
+                  </button>
+                )}
+              </span>
+            </>
+          )}
+        </span>
       </header>
       {(state === "open" || state === "sent") && (
         chat.youAreKnown ? (
@@ -210,18 +254,6 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
           </div>
         )}
       </footer>
-      {doing === "menu" && (
-        <Dialog title={name} onClose={() => setDoing(null)}>
-          <div className="menu">
-            {chat.offer === "theirs" && <button className="menu-row" onClick={() => setDoing("swap")}>Accept their offer to swap names</button>}
-            <div className="menu-danger">
-              <button className="menu-row danger-text" onClick={() => setDoing("report")}>Report {name}</button>
-              <button className="menu-row danger-text" onClick={() => setDoing("block")}>Block {name}</button>
-              {state === "open" && <button className="menu-row danger-text" onClick={() => setDoing("delete")}>Delete this chat</button>}
-            </div>
-          </div>
-        </Dialog>
-      )}
       {doing === "delete" && (
         <Dialog title="Delete this chat?" onClose={() => setDoing(null)}>
           <p>It disappears for both of you, and can't be brought back.</p>

@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 
 /**
  * Identity is the interface: anonymous is cool, frosted and out of focus;
@@ -270,3 +270,11 @@ export const PencilIcon = ({ size = 18 }: { size?: number }) => (
     <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" />
   </svg>
 );
+
+const menuIcon = (paths: ReactNode) => ({ size = 20 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths}</svg>
+);
+export const FlagIcon = menuIcon(<><path d="M5 21V4" /><path d="M5 4h13l-2.5 4L18 12H5" /></>);
+export const BanIcon = menuIcon(<><circle cx="12" cy="12" r="9" /><path d="m5.5 5.5 13 13" /></>);
+export const TrashIcon = menuIcon(<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>);
+export const SwapIcon = menuIcon(<><path d="M4 7h13M13 3l4 4-4 4" /><path d="M20 17H7M11 13l-4 4 4 4" /></>);
