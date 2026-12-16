@@ -35,6 +35,9 @@ export function You({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "ready" }
         <h2>Your anonymous message link</h2>
         <p className="hint">Put this in your bio or send it to anyone. They can write you an anonymous message without knowing your handle.</p>
         <code className="share-url">{shareUrl}</code>
+        {me.profile.state === "verified" && !me.profile.handle && (
+          <p className="hint">Set a username below to turn this into a short link (like {location.host}/#/to/yourname).</p>
+        )}
         <div className="row">
           <button type="button" className="main small" onClick={() => void copyLink()}>Copy link</button>
           {canShare && <button type="button" className="second small" onClick={() => void shareLink()}>Share</button>}

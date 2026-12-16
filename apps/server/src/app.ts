@@ -3,7 +3,7 @@ import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
-import { ABOUT_MAX, CITY_MAX, MESSAGE_MAX, OPENING_MAX, PHOTO_MAX_BYTES, REAL_NAME_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
+import { ABOUT_MAX, CITY_MAX, HANDLE_MAX, MESSAGE_MAX, OPENING_MAX, PHOTO_MAX_BYTES, REAL_NAME_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
 import * as accounts from "./accounts.ts";
 import { Chats } from "./chats.ts";
 import { config, rules } from "./config.ts";
@@ -12,7 +12,7 @@ import { registerDevTools } from "./dev.ts";
 import { UserError } from "./errors.ts";
 import { Hub } from "./hub.ts";
 import { getNearby, setStatus } from "./nearby.ts";
-import { finishVerification, requestVerification, setPhoto, updateProfile } from "./profiles.ts";
+import { checkHandleAvailability, finishVerification, requestVerification, setPhoto, updateProfile } from "./profiles.ts";
 import { byLink, matchContacts, search } from "./search.ts";
 
 const SESSION = "tg_session";
@@ -158,10 +158,17 @@ export async function buildApp(sql: Sql, options: Options) {
     return accounts.getMe(sql, account);
   });
 
+  app.get("/api/handles/check", async (req) => {
+    const account = await who(req);
+    const { handle } = z.object({ handle: z.string().max(HANDLE_MAX + 4) }).parse(req.query);
+    return checkHandleAvailability(sql, account, handle);
+  });
+
   app.post("/api/me/name", async (req) => {
     const account = await who(req);
     const body = z.object({
       name: z.string().max(REAL_NAME_MAX),
+      username: z.string().max(HANDLE_MAX + 4).optional(),
       about: z.string().max(ABOUT_MAX).default(""),
       searchable: z.boolean().default(true),
       city: z.string().max(CITY_MAX).nullable().optional(),
@@ -183,6 +190,7 @@ export async function buildApp(sql: Sql, options: Options) {
     const account = await who(req);
     const body = z.object({
       name: z.string().max(REAL_NAME_MAX).optional(),
+      handle: z.string().max(HANDLE_MAX + 4).optional(),
       about: z.string().max(ABOUT_MAX),
       searchable: z.boolean(),
       showDistance: z.boolean(),
@@ -212,7 +220,8 @@ export async function buildApp(sql: Sql, options: Options) {
   });
   app.get("/api/to/:id", async (req) => {
     const account = await who(req);
-    return byLink(sql, account, byId.parse(req.params).id);
+    const { id } = z.object({ id: z.string().trim().min(1).max(64) }).parse(req.params);
+    return byLink(sql, account, id);
   });
   app.post("/api/people/:id/chat", async (req) => {
     const account = await who(req);

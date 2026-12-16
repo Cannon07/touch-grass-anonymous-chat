@@ -40,10 +40,12 @@ export const api = {
   setCity: (city: string) => call<Me>("PUT", "/me/city", { city }),
   setStatus: (text: string) => call<Me>("PUT", "/me/status", { text }),
   nearby: () => post<Nearby>("/nearby"),
-  completeName: (name: string, about: string, searchable: boolean, city?: string | null) =>
-    post<Me>("/me/name", { name, about, searchable, ...(city ? { city } : {}) }),
+  completeName: (name: string, username: string, about: string, searchable: boolean, city?: string | null) =>
+    post<Me>("/me/name", { name, username, about, searchable, ...(city ? { city } : {}) }),
+  checkHandle: (handle: string) =>
+    call<{ available: boolean; handle: string | null; reason?: string }>("GET", `/handles/check?handle=${encodeURIComponent(handle)}`),
   verify: (name: string, about: string, searchable: boolean) => post<Me>("/me/verify", { name, about, searchable }),
-  updateProfile: (profile: { name?: string; about: string; searchable: boolean; showDistance: boolean }) => call<Me>("PUT", "/me/profile", profile),
+  updateProfile: (profile: { name?: string; handle?: string; about: string; searchable: boolean; showDistance: boolean }) => call<Me>("PUT", "/me/profile", profile),
   setPhoto: (jpeg: string | null) => call<Me>("PUT", "/me/photo", { jpeg }),
   search: (name: string) => post<SearchResults>("/search", { name }),
   matchContacts: (phones: string[]) => post<{ people: SearchResult[] }>("/contacts/match", { phones }),

@@ -7,6 +7,8 @@ export const STATUS_MAX = 80;
 export const OPENING_MAX = 280;
 export const MESSAGE_MAX = 2000;
 
+export const HANDLE_MIN = 3;
+export const HANDLE_MAX = 30;
 export const REAL_NAME_MAX = 80;
 export const ABOUT_MAX = 60;
 /** Photos are square JPEGs, shrunk in the browser. */
@@ -47,7 +49,7 @@ export type Profile =
   | { state: "none" }
   /** willBeFindable: they asked to be found by name once the name is verified. */
   | { state: "pending" | "declined"; name: string; about: string; willBeFindable: boolean }
-  | ({ state: "verified"; searchable: boolean; showDistance: boolean } & RealPerson);
+  | ({ state: "verified"; handle: string | null; searchable: boolean; showDistance: boolean } & RealPerson);
 
 /** Someone's real identity, sent only to people who searched for them or whom they told. */
 export interface RealPerson {

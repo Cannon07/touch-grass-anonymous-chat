@@ -150,7 +150,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
       adult: boolean; refused: boolean; name: string | null; city: string | null; link_id: string | null;
       changeable_at: Date | null; visible_from: Date | null; status: string | null;
       profile_state: "pending" | "declined" | "verified" | null;
-      real_name: string | null; about: string; photo: Buffer | null; searchable: boolean; show_distance: boolean; search_when_verified: boolean;
+      real_name: string | null; handle: string | null; about: string; photo: Buffer | null; searchable: boolean; show_distance: boolean; search_when_verified: boolean;
     }[]
   >`
     select a.adult_declared_at is not null as adult,
@@ -159,7 +159,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
       al.created_at + make_interval(hours => ${rules.usernameChangeHours}) as changeable_at,
       case when al.visible_from > now() then al.visible_from end as visible_from,
       case when p.status_expires_at > now() then p.status end as status,
-      pr.state as profile_state, pr.real_name, coalesce(pr.about, '') as about, pr.photo,
+      pr.state as profile_state, pr.real_name, pr.handle, coalesce(pr.about, '') as about, pr.photo,
       coalesce(pr.searchable, false) as searchable, coalesce(pr.show_distance, false) as show_distance,
       coalesce(pr.search_when_verified, false) as search_when_verified
     from identity.accounts a
@@ -175,6 +175,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
   const profile: Profile = {
     state: "verified",
     ...realPerson({ real_name: row.real_name, about: row.about, photo: row.photo }),
+    handle: row.handle,
     searchable: row.searchable,
     showDistance: row.show_distance,
   };
@@ -183,7 +184,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
     profile,
     username: row.name,
     city: row.city ?? "Nearby",
-    linkId: row.link_id,
+    linkId: row.handle ?? row.link_id,
     status: row.status,
     changeableAt: row.changeable_at!.toISOString(),
     visibleFrom: row.visible_from?.toISOString() ?? null,
@@ -268,11 +269,19 @@ export async function currentAlias(db: Db, accountId: string): Promise<Alias> {
 export async function completeOnboarding(
   sql: Sql,
   accountId: string,
-  input: { name: string; about?: string; searchable?: boolean; city?: string | null },
+  input: { name: string; username?: string; about?: string; searchable?: boolean; city?: string | null },
 ): Promise<void> {
   const [account] = await sql<{ adult: boolean; city: string | null }[]>`
     select adult_declared_at is not null as adult, city from identity.accounts where id = ${accountId}`;
   if (!account?.adult) throw new UserError(403, "not_ready", "Finish signing up first.");
+
+  await requestVerification(sql, accountId, input.name, {
+    about: input.about ?? "",
+    searchable: input.searchable ?? true,
+    handle: input.username,
+  });
+  await finishVerification(sql, accountId, true);
+  await addProfileAlias(sql, accountId);
 
   const [existingAlias] = await sql<{ id: string }[]>`
     select id from identity.aliases where account_id = ${accountId} and kind = 'nearby' and retired_at is null`;
@@ -284,13 +293,6 @@ export async function completeOnboarding(
       if (taken.length > 0) break;
     }
   }
-
-  await requestVerification(sql, accountId, input.name, {
-    about: input.about ?? "",
-    searchable: input.searchable ?? true,
-  });
-  await finishVerification(sql, accountId, true);
-  await addProfileAlias(sql, accountId);
 
   let city = account.city;
   if (input.city) {

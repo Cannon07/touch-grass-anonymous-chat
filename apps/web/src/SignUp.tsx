@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ABOUT_MAX, REAL_NAME_MAX, type Me } from "@touch-grass/shared";
+import { ABOUT_MAX, HANDLE_MAX, HANDLE_MIN, REAL_NAME_MAX, type Me } from "@touch-grass/shared";
 import { api } from "./api.ts";
 import { Meadow } from "./Grass.tsx";
 import { detectCitySilently } from "./location.ts";
@@ -113,10 +113,25 @@ export const Refused = ({ onLogOut }: { onLogOut: () => void }) => (
   </Page>
 );
 
+function suggestHandle(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/[^a-zA-Z0-9]+/g, "")
+    .toLowerCase()
+    .slice(0, HANDLE_MAX);
+}
+
+function cleanHandleInput(value: string): string {
+  return value.replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "").toLowerCase().slice(0, HANDLE_MAX);
+}
+
 export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [editedHandle, setEditedHandle] = useState(false);
   const [about, setAbout] = useState("");
   const [searchable, setSearchable] = useState(true);
+  const [check, setCheck] = useState<{ forHandle: string; available: boolean; reason?: string } | null>(null);
   const cityRef = useRef<Promise<string | null> | null>(null);
   const { busy, error, run } = useAction();
 
@@ -125,25 +140,58 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
     cityRef.current = detectCitySilently();
   }, []);
 
+  useEffect(() => {
+    const clean = username.trim();
+    if (clean.length < HANDLE_MIN) {
+      setCheck(null);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      api.checkHandle(clean).then(
+        (res) => { if (active) setCheck({ forHandle: clean, available: res.available, reason: res.reason }); },
+        () => { if (active) setCheck(null); },
+      );
+    }, 220);
+    return () => { active = false; clearTimeout(timer); };
+  }, [username]);
+
+  const onNameChange = (value: string) => {
+    setName(value);
+    if (!editedHandle) setUsername(suggestHandle(value));
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
       const city = cityRef.current
         ? await Promise.race([cityRef.current, new Promise<null>((r) => setTimeout(() => r(null), 600))])
         : null;
-      onMe(await api.completeName(name, about, searchable, city));
+      onMe(await api.completeName(name, username, about, searchable, city));
     });
   };
 
+  const currentCheck = check?.forHandle === username ? check : null;
+
   return (
     <Page>
-      <h1>What's your name?</h1>
-      <p>People nearby see your name so they know who's around. When you message someone first, you stay anonymous until you choose to tell them who you are.</p>
+      <h1>Set up your profile</h1>
+      <p>Friends won't be able to find or message you anonymously unless they recognize your real name.</p>
       <form onSubmit={submit}>
         <label className="field">
-          Your name
-          <input autoComplete="name" placeholder="Maya Patel" maxLength={REAL_NAME_MAX} required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+          Your real name
+          <input autoComplete="name" placeholder="Soham Yedgaonkar" maxLength={REAL_NAME_MAX} required autoFocus value={name} onChange={(e) => onNameChange(e.target.value)} />
         </label>
+        <p className="hint">Please use your real name — your friends won't be able to message you anonymously without it.</p>
+        <label className="field">
+          Unique username (for your personal link)
+          <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="sohamyedgaonkar" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} required value={username}
+            onChange={(e) => { setEditedHandle(true); setUsername(cleanHandleInput(e.target.value)); }} />
+        </label>
+        <p className="hint">
+          Your link: <strong>{location.host}/#/to/{username || "yourname"}</strong>
+          {currentCheck && (currentCheck.available ? " · Available" : ` · ${currentCheck.reason ?? "Unavailable"}`)}
+        </p>
         <label className="field">
           A few words about you (optional)
           <input maxLength={ABOUT_MAX} placeholder="Always down for filter coffee" value={about} onChange={(e) => setAbout(e.target.value)} />
@@ -153,7 +201,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
           Let friends find me by name or phone number
         </label>
         <Problem text={error} />
-        <button className="main" disabled={busy || !name.trim()}>Continue</button>
+        <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN || currentCheck?.available === false}>Continue</button>
       </form>
     </Page>
   );

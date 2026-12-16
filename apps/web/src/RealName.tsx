@@ -1,23 +1,32 @@
-import { useRef, useState, type FormEvent } from "react";
-import { ABOUT_MAX, REAL_NAME_MAX, type Me, type Profile } from "@touch-grass/shared";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ABOUT_MAX, HANDLE_MAX, HANDLE_MIN, REAL_NAME_MAX, type Me, type Profile } from "@touch-grass/shared";
 import { api, Failure } from "./api.ts";
 import { Face, toSmallJpeg } from "./Face.tsx";
 import { Problem, useAction, useToast } from "./ui.tsx";
 
+const cleanHandleInput = (value: string) =>
+  value.replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "").toLowerCase().slice(0, HANDLE_MAX);
+
 function FallbackProfile({ onMe }: { onMe: (me: Me) => void }) {
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [about, setAbout] = useState("");
   const [searchable, setSearchable] = useState(true);
   const { busy, error, run } = useAction();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void run(async () => onMe(await api.completeName(name, about, searchable)));
+    void run(async () => onMe(await api.completeName(name, username, about, searchable)));
   };
   return (
     <form onSubmit={submit}>
       <label className="field">
-        Your name
+        Your real name
         <input autoComplete="name" maxLength={REAL_NAME_MAX} required value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <p className="hint">Use your real name — your friends won't be able to message you anonymously without it.</p>
+      <label className="field">
+        Username (for your personal link)
+        <input autoComplete="username" autoCapitalize="none" spellCheck={false} minLength={HANDLE_MIN} maxLength={HANDLE_MAX} required value={username} onChange={(e) => setUsername(cleanHandleInput(e.target.value))} />
       </label>
       <label className="field">
         A few words about you
@@ -28,7 +37,7 @@ function FallbackProfile({ onMe }: { onMe: (me: Me) => void }) {
         Let friends find me by name or phone number
       </label>
       <Problem text={error} />
-      <button className="main" disabled={busy || !name.trim()}>Save profile</button>
+      <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN}>Save profile</button>
     </form>
   );
 }
@@ -37,13 +46,39 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
   const toast = useToast();
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(profile.name);
+  const [handle, setHandle] = useState(profile.handle ?? "");
   const [about, setAbout] = useState(profile.about);
+  const [check, setCheck] = useState<{ forHandle: string; available: boolean; reason?: string } | null>(null);
   const { busy, error, run } = useAction();
 
-  const save = (change: Partial<{ name: string; about: string; searchable: boolean; showDistance: boolean }>, done: string) =>
+  useEffect(() => {
+    setName(profile.name);
+    setHandle(profile.handle ?? "");
+    setAbout(profile.about);
+  }, [profile.name, profile.handle, profile.about]);
+
+  useEffect(() => {
+    const clean = handle.trim();
+    if (clean.length < HANDLE_MIN || clean === (profile.handle ?? "")) {
+      setCheck(null);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      api.checkHandle(clean).then(
+        (res) => { if (active) setCheck({ forHandle: clean, available: res.available, reason: res.reason }); },
+        () => { if (active) setCheck(null); },
+      );
+    }, 220);
+    return () => { active = false; clearTimeout(timer); };
+  }, [handle, profile.handle]);
+
+  const save = (change: Partial<{ name: string; handle: string; about: string; searchable: boolean; showDistance: boolean }>, done: string) =>
     run(async () => {
+      const nextHandle = (change.handle ?? handle).trim();
       onMe(await api.updateProfile({
         name: name.trim(),
+        ...(nextHandle ? { handle: nextHandle } : {}),
         about,
         searchable: profile.searchable,
         showDistance: profile.showDistance,
@@ -58,7 +93,9 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
     toast("Photo saved");
   });
 
-  const changed = name.trim() !== profile.name || about.trim() !== profile.about;
+  const handleChanged = handle.trim() !== (profile.handle ?? "");
+  const changed = name.trim() !== profile.name || handleChanged || about.trim() !== profile.about;
+  const currentCheck = check?.forHandle === handle ? check : null;
 
   return (
     <div className="real">
@@ -66,6 +103,7 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
         <Face person={profile} size={72} />
         <div>
           <h3>{profile.name}</h3>
+          {profile.handle && <p className="hint">@{profile.handle}</p>}
           {profile.about && <p className="hint">{profile.about}</p>}
         </div>
       </div>
@@ -76,14 +114,29 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void save({}, "Profile saved"); }}>
         <label className="field">
-          Your name
+          Your real name
           <input autoComplete="name" maxLength={REAL_NAME_MAX} required value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        <p className="hint">Use your real name so your friends recognize you and can message you anonymously.</p>
+        <label className="field">
+          Username (for your personal link)
+          <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="sohamyedgaonkar" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} value={handle} onChange={(e) => setHandle(cleanHandleInput(e.target.value))} />
+        </label>
+        {handle && (
+          <p className="hint">
+            Link: <strong>{location.host}/#/to/{handle}</strong>
+            {currentCheck && (currentCheck.available ? " · Available" : ` · ${currentCheck.reason ?? "Unavailable"}`)}
+          </p>
+        )}
         <label className="field">
           A few words about you
           <input maxLength={ABOUT_MAX} placeholder="Always down for coffee" value={about} onChange={(e) => setAbout(e.target.value)} />
         </label>
-        {changed && <button className="second small" disabled={busy || !name.trim()}>Save changes</button>}
+        {changed && (
+          <button className="second small" disabled={busy || !name.trim() || (handle.length > 0 && handle.length < HANDLE_MIN) || currentCheck?.available === false}>
+            Save changes
+          </button>
+        )}
       </form>
       <Problem text={error} />
       <label className="check">

@@ -10,22 +10,30 @@ after(async () => {
   assert.deepEqual(t.leaks(), []);
 });
 
-test("signing up: code, age, name -> ready with silent city and share link", async () => {
+test("signing up: code, age, name + unique username -> ready with silent city and handle link", async () => {
   const p = t.newcomer();
   assert.equal((await p.get("/api/me")).statusCode, 401);
   await p.logIn();
   assert.equal((await p.me()).stage, "age");
-  assert.equal((await p.post("/api/me/name", { name: "Maya Patel" })).statusCode, 403);
+  assert.equal((await p.post("/api/me/name", { name: "Maya Patel", username: "mayapatel" })).statusCode, 403);
   const me = (await p.post("/api/me/age", { birthDate: "1990-05-17", acceptTerms: true })).json();
   assert.equal(me.stage, "name");
-  const ready = (await p.post("/api/me/name", { name: "Maya Patel", about: "Filter coffee fan", searchable: true, city: "Bengaluru" })).json();
+  assert.deepEqual((await p.get("/api/handles/check?handle=mayapatel")).json(), { available: true, handle: "mayapatel" });
+  const ready = (await p.post("/api/me/name", { name: "Maya Patel", username: "MayaPatel", about: "Filter coffee fan", searchable: true, city: "Bengaluru" })).json();
   assert.equal(ready.stage, "ready");
   assert.equal(ready.city, "Bengaluru");
-  assert.ok(ready.linkId);
+  assert.equal(ready.linkId, "mayapatel");
   assert.equal(ready.profile.state, "verified");
   assert.equal(ready.profile.name, "Maya Patel");
+  assert.equal(ready.profile.handle, "mayapatel");
   assert.equal(ready.profile.about, "Filter coffee fan");
   assert.equal(ready.profile.searchable, true);
+
+  const second = t.newcomer();
+  await second.logIn();
+  await second.post("/api/me/age", { birthDate: "1992-01-01", acceptTerms: true });
+  assert.equal((await second.get("/api/handles/check?handle=mayapatel")).json().available, false);
+  assert.equal((await second.post("/api/me/name", { name: "Maya Two", username: "mayapatel" })).statusCode, 409);
 });
 
 test("the phone number isn't stored", async () => {

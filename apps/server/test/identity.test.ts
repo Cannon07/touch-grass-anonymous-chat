@@ -59,20 +59,23 @@ test("everyone can toggle searchability and update name immediately without veri
   assert.equal((await look(other, p))!.about, "Plays bass");
 });
 
-test("contacts match and shareable personal link resolve registered accounts", async () => {
+test("contacts match and shareable personal link resolve registered accounts by UUID or handle", async () => {
   const [p, by] = [await named(findable), await t.join()];
+  const handle = `handle${n++}`;
+  await p.call("PUT", "/api/me/profile", { name: p.realName, handle, about: "Plays the tuba", searchable: true, showDistance: false });
   const pMe = await p.me();
   assert.equal(pMe.stage, "ready");
+  if (pMe.stage === "ready") assert.equal(pMe.linkId, handle);
   p.knownTo.add(by);
   const matched = (await by.post("/api/contacts/match", { phones: [p.phone, "+19995550123", p.phone] })).json<{ people: { id: string; name: string }[] }>();
   assert.equal(matched.people.length, 1);
   assert.equal(matched.people[0]!.name, p.realName);
 
-  const byLink = (await by.get(`/api/to/${pMe.stage === "ready" ? pMe.linkId : ""}`)).json<{ person: { name: string } | null; isSelf: boolean }>();
+  const byLink = (await by.get(`/api/to/${encodeURIComponent(handle)}`)).json<{ person: { name: string } | null; isSelf: boolean }>();
   assert.equal(byLink.isSelf, false);
   assert.equal(byLink.person!.name, p.realName);
 
-  const selfLink = (await p.get(`/api/to/${pMe.stage === "ready" ? pMe.linkId : ""}`)).json<{ person: null; isSelf: boolean }>();
+  const selfLink = (await p.get(`/api/to/${encodeURIComponent(handle.toUpperCase())}`)).json<{ person: null; isSelf: boolean }>();
   assert.deepEqual(selfLink, { person: null, isSelf: true });
 });
 

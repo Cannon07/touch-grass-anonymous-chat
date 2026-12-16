@@ -84,13 +84,19 @@ export async function matchContacts(sql: Sql, accountId: string, phones: string[
   return toSearchResults(sql, accountId, found);
 }
 
-/** Resolves a shareable anonymous-message link (/#to/:id) to the person behind it. */
-export async function byLink(sql: Sql, accountId: string, id: string): Promise<{ person: SearchResult | null; isSelf: boolean }> {
-  const [self] = await sql`select 1 from identity.aliases where id = ${id} and kind = 'profile' and account_id = ${accountId}`;
+/** Resolves a shareable anonymous-message link (/#to/:id or /#to/:username) to the person behind it. */
+export async function byLink(sql: Sql, accountId: string, rawId: string): Promise<{ person: SearchResult | null; isSelf: boolean }> {
+  const id = rawId.trim().replace(/^@+/, "");
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  const match = (db: Db) => (isUuid ? db`al.id = ${id}` : db`lower(pr.handle) = lower(${id})`);
+  const [self] = await sql`
+    select 1 from identity.aliases al
+    join identity.profiles pr on pr.account_id = al.account_id
+    where al.kind = 'profile' and al.account_id = ${accountId} and ${match(sql)}`;
   if (self) return { person: null, isSelf: true };
   const [row] = await sql<Found[]>`
     select al.id, pr.account_id, pr.real_name, pr.about, pr.photo, pr.show_distance, ${blockedWith(sql, accountId)} as blocked
-    ${reachable(sql, accountId)} and al.id = ${id}`;
+    ${reachable(sql, accountId)} and ${match(sql)}`;
   if (!row) return { person: null, isSelf: false };
   const [result] = await toSearchResults(sql, accountId, [row]);
   return { person: result ?? null, isSelf: false };
