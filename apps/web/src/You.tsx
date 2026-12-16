@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { Me } from "@touch-grass/shared";
 import {
-  AnonymousAvatar, ChevronIcon, EyeOffIcon, InfoIcon, LinkIcon, LogoMark, LogoutIcon, MoonIcon, ShieldIcon, UserIcon,
+  AnonymousAvatar, ChevronIcon, EyeOffIcon, LinkIcon, LogoMark, LogoutIcon, MoonIcon, ShieldIcon, UserIcon,
 } from "./Identity.tsx";
 import { PrivacyToggles, ProfilePhotoEditor, RealName } from "./RealName.tsx";
 import { Dialog, useToast } from "./ui.tsx";
@@ -18,7 +18,6 @@ function Row({ icon, label, sub, value, tone }: {
         {sub && <small>{sub}</small>}
       </span>
       {value && <span className="settings-value">{value}</span>}
-      <span className="settings-chevron" aria-hidden="true"><ChevronIcon /></span>
     </div>
   );
 }
@@ -27,6 +26,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
   const toast = useToast();
   const [confirmOut, setConfirmOut] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const shareUrl = `${location.origin}/#/to/${me.linkId}`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const verified = me.profile.state === "verified" ? me.profile : null;
@@ -92,8 +92,27 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
         {verified
           ? <div className="settings-body"><PrivacyToggles profile={verified} onMe={onMe} /></div>
           : <Row icon={<UserIcon />} label="Add your name first" sub="Privacy switches appear once your profile is set up above." tone="anon" />}
-        <Row icon={<EyeOffIcon />} label="Anonymous until you reveal" sub="When you write first, they see a made-up name. Revealing is always your choice, and it can't be undone." tone="anon" />
-        <Row icon={<ShieldIcon />} label="Safety checks" sub="We can trace an account if reported or required by law. Chats aren't end-to-end encrypted, and we only open one if it's reported." />
+        <button type="button" className="settings-row settings-expand" aria-expanded={privacyOpen}
+          onClick={() => setPrivacyOpen((open) => !open)}>
+          <span className="settings-chip anon" aria-hidden="true"><EyeOffIcon /></span>
+          <span className="settings-row-text">
+            <span>How your privacy works</span>
+            <small>Anonymous until you reveal, and what we can see</small>
+          </span>
+          <span className={privacyOpen ? "settings-chevron open" : "settings-chevron"} aria-hidden="true"><ChevronIcon /></span>
+        </button>
+        <div className={privacyOpen ? "settings-expand-body open" : "settings-expand-body"} aria-hidden={!privacyOpen}>
+          <div className="settings-expand-inner">
+            <div className="settings-point">
+              <strong>Anonymous until you reveal</strong>
+              <p>When you write first, they see a made-up name. Revealing is always your choice, and it can't be undone.</p>
+            </div>
+            <div className="settings-point">
+              <strong>Safety checks</strong>
+              <p>We can trace an account if reported or required by law. Chats aren't end-to-end encrypted, and we only open one if it's reported.</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <h2 className="settings-head">Appearance</h2>
