@@ -890,3 +890,84 @@ body {
   .drawer { transition: opacity 120ms ease; transform: none; }
   .drawer-wrap.open .drawer { transform: none; }
 }
+
+/*
+ * Density pass — chat-app metrics on an 8pt grid.
+ * Type scale 12/13/15/17/20/24 (Telegram/WhatsApp territory: 15px body,
+ * 44px list avatars, ~64px rows, 36px chat header avatar, 15px bubbles).
+ */
+:root { font-size: 15px; }
+h1 { font-size: 1.45rem; }
+h2 { font-size: 1.05rem; }
+.hint { font-size: 0.87rem; }
+.main, .second, .danger { padding: 0.62rem 1.05rem; font-size: 0.95rem; border-radius: 0.85rem; }
+.main.small, .second.small { padding: 0.42rem 0.85rem; font-size: 0.88rem; }
+.field { font-size: 0.9rem; gap: 0.35rem; }
+.field input, .field textarea { padding: 0.62rem 0.8rem; font-size: 0.95rem; border-radius: 0.8rem; }
+.icon-btn { width: 2.35rem; height: 2.35rem; }
+.icon-btn svg { width: 20px; height: 20px; }
+.badge { min-width: 1.25rem; height: 1.25rem; line-height: 1.25rem; font-size: 0.72rem; }
+
+@media (min-width: 56rem) { .app { grid-template-columns: 23.5rem 1fr; } }
+.side-head { margin: 0.55rem 0.55rem 0; padding: 0.42rem 0.45rem; border-radius: 1.15rem; }
+.search-bar { padding: 0.45rem 0.55rem 0.45rem 0.8rem; }
+.search-bar input { font-size: 0.93rem; }
+.search-popup { top: calc(4.55rem + env(safe-area-inset-top)); }
+.pane-head { padding: 1.05rem 1.15rem 0.35rem; }
+.drawer { top: 4.8rem; width: min(16.5rem, calc(100vw - 2rem)); }
+@media (min-width: 56rem) { .drawer { top: 5.05rem; } }
+.drawer-links button, .drawer-signout { padding: 0.55rem 0.6rem; font-size: 0.95rem; }
+.drawer-me .face, .drawer-me .anon-avatar { width: 36px !important; height: 36px !important; }
+
+.people { padding: 0.35rem 0.45rem; }
+.people button, .people a { min-height: 4rem; padding: 0.5rem 0.65rem; gap: 0.75rem; border-radius: 1rem; }
+.people .face, .people .anon-avatar, .people .illustrated { width: 44px !important; height: 44px !important; }
+.people strong { font-size: 0.98rem; }
+.people span > span { font-size: 0.86rem; }
+.people .aside { font-size: 0.74rem; gap: 0.28rem; }
+.chats > h2 { padding: 0.9rem 1.15rem 0.1rem; font-size: 0.74rem; }
+.my-status { margin: 0.8rem 0.8rem 0.15rem; padding: 0.7rem 0.85rem; border-radius: 1.05rem; }
+.contact-box, .search-card, .search .share-card { margin: 0.8rem 0.8rem 0; padding: 1rem; gap: 0.7rem; }
+
+.settings-profile { margin: 0.7rem 0.8rem 0.3rem; padding: 0.9rem 1rem; border-radius: 1.15rem; gap: 0.85rem; }
+.settings-profile .face, .settings-profile .anon-avatar { width: 56px !important; height: 56px !important; }
+.avatar-edit { width: 56px !important; height: 56px !important; }
+.settings-profile strong { font-size: 1.12rem; }
+.settings-profile span { font-size: 0.88rem; }
+.settings-head { padding: 1.15rem 1.15rem 0.45rem; font-size: 0.74rem; }
+.settings-card { margin: 0 0.8rem; border-radius: 1.15rem; }
+.settings-row { padding: 0.72rem 0.9rem; gap: 0.75rem; }
+.settings-chip { width: 2.05rem; height: 2.05rem; border-radius: 0.65rem; }
+.settings-chip svg { width: 17px; height: 17px; }
+.settings-row-text > span { font-size: 0.95rem; }
+.settings-row-text small { font-size: 0.84rem; }
+.settings-body { padding: 0.85rem; }
+.settings-form { padding: 0.95rem; }
+.settings-point { padding: 0.75rem 0.9rem 0.75rem 3.7rem; }
+.settings-point p { font-size: 0.88rem; }
+.settings-signout { width: calc(100% - 1.6rem); margin: 1.3rem 0.8rem 0; padding: 0.72rem 0.9rem; border-radius: 1.15rem; font-size: 0.95rem; }
+.check { padding: 0.7rem 0.85rem; }
+
+.conversation > header { margin-top: 0.55rem; padding: 0.5rem 0.65rem; border-radius: 1.15rem; gap: 0.65rem; }
+.conversation > header .face, .conversation > header .anon-avatar { width: 38px !important; height: 38px !important; }
+.conversation > header h1 { font-size: 1.02rem; }
+.conversation > header > div > span { font-size: 0.78rem; }
+.identity-bar { margin-top: 0.45rem; padding: 0.45rem 0.8rem; font-size: 0.86rem; border-radius: 0.95rem; }
+.messages { padding-top: 0.85rem; padding-bottom: 1.1rem; gap: 0.22rem; }
+.message p { padding: 0.55rem 0.85rem; font-size: 0.97rem; line-height: 1.42; border-radius: 1.1rem 1.1rem 1.1rem 0.3rem; }
+.message.mine p { border-radius: 1.1rem 1.1rem 0.3rem 1.1rem; }
+.message time { font-size: 0.7rem; margin-bottom: 0.45rem; }
+.system-pill { font-size: 0.84rem; padding: 0.4rem 0.85rem; }
+.conversation footer { padding: 0.55rem; border-radius: 1.25rem; }
+.conversation textarea { padding: 0.62rem 0.95rem; font-size: 0.97rem; border-radius: 1rem; }
+.send-btn { width: 2.65rem; height: 2.65rem; }
+.offer, .request-card { padding: 0.85rem 0.95rem; border-radius: 1.05rem; font-size: 0.94rem; }
+.chat-menu { min-width: 15rem; padding: 0.35rem; border-radius: 1rem; }
+.chat-menu button { padding: 0.6rem 0.7rem; font-size: 0.94rem; gap: 0.75rem; border-radius: 0.65rem; }
+.chat-menu button svg { width: 19px; height: 19px; }
+
+dialog { border-radius: 1.35rem 1.35rem 0 0; }
+.dialog-body { padding: 1.2rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom)); gap: 0.85rem; }
+.person .face, .person .anon-avatar { width: 60px !important; height: 60px !important; }
+.toast { font-size: 0.9rem; }
+.empty.designed { margin: 1.8rem auto; }
