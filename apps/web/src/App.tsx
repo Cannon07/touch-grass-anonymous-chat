@@ -4,7 +4,7 @@ import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
 import { detectCitySilently } from "./location.ts";
-import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, MenuIcon, SearchIcon, Wordmark } from "./Identity.tsx";
+import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, MenuIcon, SearchIcon } from "./Identity.tsx";
 import { Avatar, Face, nameOf } from "./Face.tsx";
 import { Nearby } from "./Nearby.tsx";
 import { Search, ToLinkDialog } from "./Search.tsx";
@@ -47,7 +47,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   const [searching, setSearching] = useState(false);
   const [chosen, setChosen] = useState<SearchResult | null>(null);
   const searchTurn = useRef(0);
-  const closeRef = useRef<HTMLButtonElement>(null);
 
   const q = query.trim().toLowerCase();
   const matchedChats = q && chats
@@ -79,8 +78,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
     return () => removeEventListener("keydown", onKey);
   }, [drawer, popup]);
 
-  useEffect(() => { if (drawer) closeRef.current?.focus(); }, [drawer]);
-
   const closeSearch = () => { setQuery(""); setPopup(false); setPeople(null); };
   const go = (hash: string) => { setDrawer(false); closeSearch(); location.hash = hash; };
   const tabs = [
@@ -95,7 +92,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
     <main className={chatId ? "app in-chat" : "app"}>
       <div className="side">
         <header className="side-head">
-          <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>
+          <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer((open) => !open)}>
             <MenuIcon />
           </button>
           <div className="search-bar">
@@ -179,14 +176,8 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
       <div className={drawer ? "drawer-wrap open" : "drawer-wrap"} aria-hidden={!drawer}>
         <button type="button" className="drawer-backdrop" aria-label="Close menu" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
         <nav className="drawer" aria-label="Main menu">
-          <div className="drawer-head">
-            <Wordmark size={34} />
-            <button type="button" ref={closeRef} className="icon-btn" aria-label="Close menu" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)}>
-              <CloseIcon />
-            </button>
-          </div>
           <button type="button" className="drawer-me" tabIndex={drawer ? 0 : -1} onClick={() => go("/settings")}>
-            {me.profile.state === "verified" ? <Face person={me.profile} size={48} /> : <AnonymousAvatar name={me.username} size={48} />}
+            {me.profile.state === "verified" ? <Face person={me.profile} size={40} /> : <AnonymousAvatar name={me.username} size={40} />}
             <span>
               <strong>{displayName}</strong>
               <span>{me.profile.state === "verified" ? `@${me.username}` : "Anonymous nearby"}</span>
