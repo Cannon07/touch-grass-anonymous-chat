@@ -67,6 +67,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   const [notNow, setNotNow] = useState(false);
   const { busy, error, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
+  const menuWrap = useRef<HTMLSpanElement>(null);
   const { id, state } = chat;
   const name = nameOf(chat);
 
@@ -78,8 +79,15 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    const onPointer = (e: PointerEvent) => {
+      if (!menuWrap.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
   }, [menuOpen]);
   useEffect(() => subscribe((event) => {
     if (event.type === "connected" || event.type === "chats") load();
@@ -137,12 +145,11 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
             ? chat.username ? `You know who they are · here as ${chat.username}` : "You know who they are"
             : chat.username ? `Anonymous as ${chat.username}` : "Anonymous"}</span>
         </div>
-        <span className="chat-menu-wrap">
+        <span className="chat-menu-wrap" ref={menuWrap}>
           <button className="icon-btn" onClick={() => setMenuOpen((open) => !open)}
             aria-label="Chat options" aria-haspopup="menu" aria-expanded={menuOpen}><MoreIcon /></button>
           {menuOpen && (
             <>
-              <span className="chat-menu-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />
               <span className="chat-menu" role="menu" aria-label={`Options for ${name}`}>
                 {chat.offer === "theirs" && (
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("swap"); }}>

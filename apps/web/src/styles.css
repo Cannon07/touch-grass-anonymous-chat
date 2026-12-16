@@ -626,13 +626,11 @@ dialog::backdrop { background: rgb(8 8 11 / 0.62); backdrop-filter: blur(6px); }
 
 /* Chat options: Telegram-style dropdown from the ⋮ button, not a popup */
 .chat-menu-wrap { position: relative; flex: none; margin-left: auto; display: inline-flex; overflow: visible; }
-.chat-menu-backdrop { position: fixed; inset: 0; z-index: 60; }
 .chat-menu {
   position: absolute; top: calc(100% + 0.45rem); right: 0; z-index: 61;
   display: grid; min-width: 16.5rem; max-width: min(19rem, calc(100vw - 1.5rem));
   padding: 0.4rem; border-radius: 1.1rem;
-  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  background: var(--surface-2);
   border: 1px solid var(--line);
   box-shadow: 0 1.4rem 3.5rem rgba(0, 0, 0, 0.55);
   transform-origin: top right;
