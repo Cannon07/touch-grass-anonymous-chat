@@ -2,9 +2,20 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { MESSAGE_MAX, type Chat, type Me, type Message } from "@touch-grass/shared";
 import { api, explain, subscribe } from "./api.ts";
 import { Avatar, nameOf } from "./Face.tsx";
-import { BackIcon, BanIcon, EyeIcon, EyeOffIcon, FlagIcon, LogoMark, MoreIcon, SendIcon, TrashIcon } from "./Identity.tsx";
+import { BackIcon, BanIcon, BellIcon, BellOffIcon, EraserIcon, EyeIcon, EyeOffIcon, FlagIcon, LogoMark, MoreIcon, SendIcon, TrashIcon } from "./Identity.tsx";
 import { Reveal, type RevealStep } from "./Reveal.tsx";
 import { Dialog, Problem, Safety, useAction, useToast, when } from "./ui.tsx";
+
+/** Mute and cleared history are per-device preferences; the server has no such settings yet. */
+const mutedChats = (): string[] => {
+  try { return JSON.parse(localStorage.getItem("tg-muted-chats") ?? "[]") as string[]; } catch { return []; }
+};
+const isMuted = (id: string) => mutedChats().includes(id);
+const setMuted = (id: string, muted: boolean) => {
+  const next = muted ? [...new Set([...mutedChats(), id])] : mutedChats().filter((c) => c !== id);
+  localStorage.setItem("tg-muted-chats", JSON.stringify(next));
+};
+const clearedAt = (id: string) => localStorage.getItem(`tg-cleared-${id}`);
 
 function Row({ chat, current, request = false }: { chat: Chat; current: boolean; request?: boolean }) {
   return (
@@ -12,12 +23,12 @@ function Row({ chat, current, request = false }: { chat: Chat; current: boolean;
       <a className={request ? "request-row" : undefined} href={`#/chats/${chat.id}`} aria-current={current ? "page" : undefined}>
         <Avatar chat={chat} size={48} />
         <span>
-          <strong>{nameOf(chat)}</strong>
+          <strong>{nameOf(chat)}{isMuted(chat.id) && <span className="muted-mark" aria-label="Muted"><BellOffIcon size={14} /></span>}</strong>
           <span>{chat.state === "sent" ? `Sent: ${chat.lastText}` : chat.lastText}</span>
         </span>
         <span className="aside">
           <time dateTime={chat.lastAt}>{when(chat.lastAt)}</time>
-          {chat.unread > 0 && <b className="badge" aria-label={`${chat.unread} unread`}>{chat.unread}</b>}
+          {chat.unread > 0 && <b className={isMuted(chat.id) ? "badge muted" : "badge"} aria-label={`${chat.unread} unread${isMuted(chat.id) ? ", muted" : ""}`}>{chat.unread}</b>}
         </span>
       </a>
     </li>
@@ -62,8 +73,10 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [doing, setDoing] = useState<"report" | "block" | "delete" | RevealStep | null>(null);
+  const [doing, setDoing] = useState<"report" | "block" | "delete" | "clear" | RevealStep | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [muted, setMutedState] = useState(() => isMuted(chat.id));
+  const [cleared, setCleared] = useState<string | null>(() => clearedAt(chat.id));
   const { busy, error, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
   const menuWrap = useRef<HTMLSpanElement>(null);
@@ -74,7 +87,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
     api.messages(id).then((m) => { setMessages(m); setLoadError(null); }, (e) => setLoadError(explain(e)));
   }, [id]);
   useEffect(load, [load, state]);
-  useEffect(() => { setMenuOpen(false); }, [id]);
+  useEffect(() => { setMenuOpen(false); setMutedState(isMuted(id)); setCleared(clearedAt(id)); }, [id]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
@@ -149,22 +162,30 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
             aria-label="Chat options" aria-haspopup="menu" aria-expanded={menuOpen}><MoreIcon /></button>
           {menuOpen && (
             <>
-              <span className="chat-menu" role="menu" aria-label={`Options for ${name}`}>
+              <span className="chat-menu" role="menu" aria-label="Chat options">
                 {state === "open" && !chat.youAreKnown && (
-                  <>
-                    <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("reveal"); }}>
-                      <EyeIcon /> Reveal yourself
-                    </button>
-                  </>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("reveal"); }}>
+                    <EyeIcon /> Reveal yourself
+                  </button>
                 )}
-                <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("report"); }}>
-                  <FlagIcon /> Report {name}
+                <button role="menuitem" onClick={() => {
+                  const next = !muted;
+                  setMuted(id, next); setMutedState(next); setMenuOpen(false);
+                  toast(next ? "Chat muted" : "Chat unmuted"); reload();
+                }}>
+                  {muted ? <BellIcon /> : <BellOffIcon />} {muted ? "Unmute" : "Mute"}
                 </button>
-                <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("block"); }}>
-                  <BanIcon /> Block {name}
+                <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("clear"); }}>
+                  <EraserIcon /> Clear history
+                </button>
+                <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("report"); }}>
+                  <FlagIcon /> Report user
+                </button>
+                <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("block"); }}>
+                  <BanIcon /> Block user
                 </button>
                 {state === "open" && (
-                  <button role="menuitem" className="danger-text" onClick={() => { setMenuOpen(false); setDoing("delete"); }}>
+                  <button role="menuitem" className="danger-text menu-delete" onClick={() => { setMenuOpen(false); setDoing("delete"); }}>
                     <TrashIcon /> Delete chat
                   </button>
                 )}
@@ -203,10 +224,10 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
         {chat.person && chat.username && (
           <p className="system-pill">{chat.username} is {chat.person.name}</p>
         )}
-        {messages?.map((m, i) => (
+        {messages?.filter((m) => !cleared || m.at > cleared).map((m, i, visible) => (
           <div key={m.id} className={m.mine ? "message mine" : "message"}>
             <p>{m.text}</p>
-            {messages[i + 1]?.mine !== m.mine && <time dateTime={m.at}>{when(m.at)}</time>}
+            {visible[i + 1]?.mine !== m.mine && <time dateTime={m.at}>{when(m.at)}</time>}
           </div>
         ))}
         <div ref={end} />
@@ -235,6 +256,17 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
           </div>
         )}
       </footer>
+      {doing === "clear" && (
+        <Dialog title="Clear history?" onClose={() => setDoing(null)}>
+          <p>Messages in this chat will be hidden on this device. {name} keeps their copy, and new messages will still show.</p>
+          <button className="main" onClick={() => {
+            const at = new Date().toISOString();
+            localStorage.setItem(`tg-cleared-${id}`, at);
+            setCleared(at); setDoing(null); toast("History cleared");
+          }}>Clear history</button>
+          <button className="second" onClick={() => setDoing(null)}>Not yet</button>
+        </Dialog>
+      )}
       {doing === "delete" && (
         <Dialog title="Delete this chat?" onClose={() => setDoing(null)}>
           <p>It disappears for both of you, and can't be brought back.</p>
