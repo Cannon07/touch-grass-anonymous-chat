@@ -48,12 +48,16 @@ export function You({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "ready" }
         </div>
       </div>
 
-      <h2>Your profile</h2>
-      <RealName profile={me.profile} onMe={onMe} />
+      <h2 className="section-head">Your profile</h2>
+      <div className="card profile-card">
+        <RealName profile={me.profile} onMe={onMe} />
+      </div>
 
-      <h2>Privacy &amp; safety</h2>
-      <p>When you write first to someone nearby or in your contacts, you stay anonymous until you choose to reveal yourself. We can trace an account if reported or required by law, and chats aren't end-to-end encrypted.</p>
-      <button className="quiet danger-text" onClick={() => setConfirmOut(true)}>Sign out</button>
+      <h2 className="section-head">Privacy &amp; safety</h2>
+      <div className="card privacy-card">
+        <p>When you write first to someone nearby or in your contacts, you stay anonymous until you choose to reveal yourself. We can trace an account if reported or required by law, and chats aren't end-to-end encrypted.</p>
+        <button className="second danger-text sign-out" onClick={() => setConfirmOut(true)}>Sign out</button>
+      </div>
       {confirmOut && (
         <Dialog title="Sign out?" onClose={() => setConfirmOut(false)}>
           <p>You'll need a new code to sign back in. Your chats stay as they are.</p>

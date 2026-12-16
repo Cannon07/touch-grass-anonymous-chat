@@ -4,7 +4,8 @@ import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
 import { detectCitySilently } from "./location.ts";
-import { ChatIcon, CompassIcon, LogoMark, SearchIcon, UserIcon } from "./Identity.tsx";
+import { AnonymousAvatar, ChatIcon, CompassIcon, LogoMark, SearchIcon, UserIcon, Wordmark } from "./Identity.tsx";
+import { Face } from "./Face.tsx";
 import { Nearby } from "./Nearby.tsx";
 import { Search, ToLinkDialog } from "./Search.tsx";
 import { Age, NameSetup, Refused, SignIn } from "./SignUp.tsx";
@@ -108,19 +109,27 @@ export function App() {
     ] as const;
     return (
       <main className={chatId ? "app in-chat" : "app"}>
+        <nav className="rail" aria-label="Main">
+          <a className="rail-logo" href="#/nearby" aria-label="Touch Grass home"><Wordmark size={34} /></a>
+          <div className="rail-links">
+            {tabs.map(([key, label, icon]) => (
+              <a key={key} href={`#/${key}`} aria-current={tab === key || (key === "nearby" && tab === "to") ? "page" : undefined}>
+                {icon}
+                <span className="nav-label">{label}</span>
+                {key === "chats" && unread > 0 && <b className="badge" aria-label={`${unread} unread`}>{unread}</b>}
+              </a>
+            ))}
+          </div>
+          <a className="rail-me" href="#/you">
+            {me.profile.state === "verified" ? <Face person={me.profile} size={36} /> : <AnonymousAvatar name={me.username} size={36} />}
+            <span>{me.profile.state === "verified" ? me.profile.name : me.username}</span>
+          </a>
+        </nav>
         <div className="side">
           {tab === "chats" ? <ChatList chats={chats} currentId={chatId} />
             : tab === "you" ? <You me={me} onMe={setMe} onLogOut={logOut} />
             : tab === "search" ? <Search linkId={me.linkId} goToChat={goToChat} />
             : <Nearby me={me} onMe={setMe} refresh={refresh} goToChat={goToChat} />}
-          <nav aria-label="Main">
-            {tabs.map(([key, label, icon]) => (
-              <a key={key} href={`#/${key}`} aria-current={tab === key ? "page" : undefined}>
-                {icon}
-                <span className="nav-label">{label}{key === "chats" && unread > 0 && <b className="badge" aria-label={`${unread} unread`}>{unread}</b>}</span>
-              </a>
-            ))}
-          </nav>
         </div>
         <div className="detail">
           {chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />

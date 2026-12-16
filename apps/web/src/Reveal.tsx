@@ -1,6 +1,7 @@
 import type { Chat, Me } from "@touch-grass/shared";
 import { api } from "./api.ts";
 import { Face, nameOf } from "./Face.tsx";
+import { AnonymousAvatar } from "./Identity.tsx";
 import { Dialog, Problem, useAction, useToast } from "./ui.tsx";
 
 type Ready = Extract<Me, { stage: "ready" }>;
@@ -35,10 +36,21 @@ export function Reveal({ step, chat, me, onClose, onDone }: { step: RevealStep; 
   return (
     <Dialog title={words.title} onClose={onClose}>
       <p>{words.first}</p>
-      <div className="person"><Face person={profile} size={64} /><div><strong>{profile.name}</strong>{profile.about && <p className="hint">{profile.about}</p>}</div></div>
-      <p>This covers everything you've already said here, and it can't be undone.{step === "offer" && " You can withdraw the offer until they accept, but you can only offer once."}</p>
+      <div className="reveal-transition" aria-hidden="true">
+        <span className="reveal-side">
+          <AnonymousAvatar name={chat.youAre} size={64} />
+          <small>{chat.youAre}</small>
+        </span>
+        <span className="reveal-arrow">→</span>
+        <span className="reveal-side">
+          <Face person={profile} size={64} />
+          <small>{profile.name}</small>
+        </span>
+      </div>
+      <p className="hint">This covers everything you've already said here, and it can't be undone.{step === "offer" && " You can withdraw the offer until they accept, but you can only offer once."}</p>
       <Problem text={error} />
       <button className="main reveal-btn" disabled={busy} onClick={confirm}>{words.label}</button>
+      <button className="second" disabled={busy} onClick={onClose}>Not yet</button>
     </Dialog>
   );
 }

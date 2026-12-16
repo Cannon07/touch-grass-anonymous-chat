@@ -2,15 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { MESSAGE_MAX, type Chat, type Me, type Message } from "@touch-grass/shared";
 import { api, explain, subscribe } from "./api.ts";
 import { Avatar, nameOf } from "./Face.tsx";
-import { EyeIcon, EyeOffIcon } from "./Identity.tsx";
+import { BackIcon, EyeIcon, EyeOffIcon, LogoMark, MoreIcon, SendIcon } from "./Identity.tsx";
 import { Reveal, type RevealStep } from "./Reveal.tsx";
 import { Dialog, Problem, Safety, useAction, useToast, when } from "./ui.tsx";
 
-function Row({ chat, current }: { chat: Chat; current: boolean }) {
+function Row({ chat, current, request = false }: { chat: Chat; current: boolean; request?: boolean }) {
   return (
     <li>
-      <a href={`#/chats/${chat.id}`} aria-current={current ? "page" : undefined}>
-        <Avatar chat={chat} size={44} />
+      <a className={request ? "request-row" : undefined} href={`#/chats/${chat.id}`} aria-current={current ? "page" : undefined}>
+        <Avatar chat={chat} size={48} />
         <span>
           <strong>{nameOf(chat)}</strong>
           <span>{chat.state === "sent" ? `Sent: ${chat.lastText}` : chat.lastText}</span>
@@ -30,23 +30,31 @@ export function ChatList({ chats, currentId }: { chats: Chat[] | null; currentId
   const rest = chats?.filter((c) => c.state !== "request") ?? [];
   return (
     <section className="pane chats">
-      <h1>Chats</h1>
+      <div className="pane-head">
+        <h1>Chats</h1>
+        <p className="hint">Anonymous first. Reveal when ready.</p>
+      </div>
       {chats === null && <div className="skeleton" aria-label="Loading chats"><span /><span /><span /></div>}
       {requests.length > 0 && <>
         <h2>Waiting for your answer</h2>
-        <ul className="people">{requests.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>
+        <ul className="people">{requests.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} request />)}</ul>
       </>}
       {searched.length > 0 && <>
         <h2>From people who looked you up</h2>
         <p className="hint">They know who you are. You don't know who they are.</p>
-        <ul className="people">{searched.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>
+        <ul className="people">{searched.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} request />)}</ul>
       </>}
       {requests.length + searched.length > 0 && rest.length > 0 && <h2>Your chats</h2>}
       {rest.length > 0 && <ul className="people">{rest.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>}
       {chats?.length === 0 && (
-        <div className="empty">
-          <p>No chats yet. Pick someone nearby and say hello.</p>
-          <a className="main" href="#/nearby">See who's nearby</a>
+        <div className="empty designed">
+          <LogoMark size={48} />
+          <strong>No chats yet</strong>
+          <p>Pick someone nearby, or message someone you know. They see a made-up name until you reveal yourself.</p>
+          <div className="row">
+            <a className="main small" href="#/nearby">See who's nearby</a>
+            <a className="second small" href="#/search">Search by name</a>
+          </div>
         </div>
       )}
     </section>
@@ -117,7 +125,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   return (
     <section className="conversation" aria-label={`Chat with ${name}`}>
       <header>
-        <button className="quiet back" onClick={leave}>Back</button>
+        <button className="icon-btn back" onClick={leave} aria-label="Back to chats"><BackIcon /></button>
         <Avatar chat={chat} size={40} />
         <div>
           <h1>{name}</h1>
@@ -125,7 +133,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
             ? chat.username ? `You know who they are · here as ${chat.username}` : "You know who they are"
             : chat.username ? `Anonymous as ${chat.username}` : "Anonymous"}</span>
         </div>
-        <button className="quiet" onClick={() => setDoing("menu")}>Options</button>
+        <button className="icon-btn" onClick={() => setDoing("menu")} aria-label="Chat options"><MoreIcon /></button>
       </header>
       {(state === "open" || state === "sent") && (
         chat.youAreKnown ? (
@@ -187,26 +195,34 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
         {state === "open" && (
           <form onSubmit={send}>
             <textarea aria-label={`Message ${name}`} placeholder="Write a message" rows={1} maxLength={MESSAGE_MAX} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
-            <button className="main" disabled={busy || !text.trim()}>Send</button>
+            <button className="send-btn" disabled={busy || !text.trim()} aria-label="Send message"><SendIcon /></button>
           </form>
         )}
-        {state === "sent" && <p className="hint">Sent. You can write again if {name} accepts.</p>}
-        {state === "request" && <>
-          <p>{chat.kind === "search" ? `Someone looked you up and wants to chat anonymously as ${name}.` : `Someone nearby wants to chat anonymously as ${name}.`} If you ignore them, they won't be told.</p>
-          <div className="row">
-            <button className="main" disabled={busy} onClick={() => answer("accept")}>Accept</button>
-            <button className="second" disabled={busy} onClick={() => answer("ignore")}>Ignore</button>
-            <button className="quiet" onClick={() => setDoing("block")}>Block</button>
+        {state === "sent" && (
+          <div className="request-card">
+            <p><strong>Sent.</strong> You can write again if {name} accepts. Until then, you stay anonymous as {chat.youAre}.</p>
           </div>
-        </>}
+        )}
+        {state === "request" && (
+          <div className="request-card">
+            <p>{chat.kind === "search" ? `Someone looked you up and wants to chat anonymously as ${name}.` : `Someone nearby wants to chat anonymously as ${name}.`} Accepting lets you both keep talking. If you ignore them, they won't be told.</p>
+            <div className="row">
+              <button className="main" disabled={busy} onClick={() => answer("accept")}>Accept</button>
+              <button className="second" disabled={busy} onClick={() => answer("ignore")}>Ignore</button>
+              <button className="quiet danger-text" onClick={() => setDoing("block")}>Block</button>
+            </div>
+          </div>
+        )}
       </footer>
       {doing === "menu" && (
         <Dialog title={name} onClose={() => setDoing(null)}>
           <div className="menu">
-            {chat.offer === "theirs" && <button className="second" onClick={() => setDoing("swap")}>Accept their offer to swap names</button>}
-            <button className="second danger-text" onClick={() => setDoing("report")}>Report {name}</button>
-            <button className="second danger-text" onClick={() => setDoing("block")}>Block {name}</button>
-            {state === "open" && <button className="second danger-text" onClick={() => setDoing("delete")}>Delete this chat</button>}
+            {chat.offer === "theirs" && <button className="menu-row" onClick={() => setDoing("swap")}>Accept their offer to swap names</button>}
+            <div className="menu-danger">
+              <button className="menu-row danger-text" onClick={() => setDoing("report")}>Report {name}</button>
+              <button className="menu-row danger-text" onClick={() => setDoing("block")}>Block {name}</button>
+              {state === "open" && <button className="menu-row danger-text" onClick={() => setDoing("delete")}>Delete this chat</button>}
+            </div>
           </div>
         </Dialog>
       )}

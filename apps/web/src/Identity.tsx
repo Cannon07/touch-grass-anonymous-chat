@@ -127,3 +127,22 @@ export const EyeIcon = () => (
 export const EyeOffIcon = () => (
   <svg {...iconProps} width={17} height={17}><path d="M4 4l16 16" /><path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.3 3.7M6.6 7.4A16.4 16.4 0 0 0 2.5 12S6 18 12 18c1.5 0 2.8-.3 4-.9" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
 );
+
+export const MoreIcon = () => (
+  <svg {...iconProps}><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none" /></svg>
+);
+export const BackIcon = () => (
+  <svg {...iconProps}><path d="m14.5 5.5-6 6.5 6 6.5" /></svg>
+);
+export const SendIcon = () => (
+  <svg {...iconProps}><path d="M12 19V5" /><path d="m5.5 11.5 6.5-6.5 6.5 6.5" /></svg>
+);
+export const ShieldIcon = () => (
+  <svg {...iconProps} width={17} height={17}><path d="M12 3.5 5 6v5.5c0 4.4 2.9 7.4 7 9 4.1-1.6 7-4.6 7-9V6Z" /><path d="m9 11.8 2.2 2.2L15.5 9.5" /></svg>
+);
+export const CloseIcon = () => (
+  <svg {...iconProps} width={18} height={18}><path d="m6 6 12 12M18 6 6 18" /></svg>
+);
+export const LinkIcon = () => (
+  <svg {...iconProps} width={17} height={17}><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
+);

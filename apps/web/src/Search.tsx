@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { REAL_NAME_MAX, type DistanceBand, type SearchResult, type SearchResults } from "@touch-grass/shared";
 import { api, explain } from "./api.ts";
 import { Face } from "./Face.tsx";
+import { EyeOffIcon, LinkIcon } from "./Identity.tsx";
 import { Dialog, Problem, useAction, useToast } from "./ui.tsx";
 import { Write } from "./Write.tsx";
 
@@ -83,9 +84,14 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
 
   return (
     <section className="pane search">
-      <div className="contact-box">
-        <h1>Message a contact anonymously</h1>
-        <p className="hint">Pick from your address book or type a phone number. Only registered people match; nobody gets notified you looked.</p>
+      <div className="pane-head">
+        <h1>Search</h1>
+        <p className="hint">Message someone you know — they see a made-up name, not yours.</p>
+      </div>
+      <div className="card contact-box">
+        <h2>Message a contact anonymously</h2>
+        <p className="hint">Pick from your address book or type a phone number. Only registered people match.</p>
+        <p className="privacy-note"><EyeOffIcon /><span>Nobody gets notified you looked. We don't tell them you searched.</span></p>
         {supportsPicker && (
           <button type="button" className="main" disabled={busy} onClick={() => void pickContacts()}>
             Pick from contacts
@@ -109,7 +115,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
             {contactMatches.people.map((p) => (
               <li key={p.id}>
                 <button onClick={() => setChosen(p)}>
-                  <Face person={p} />
+                  <Face person={p} size={48} />
                   <span><strong>{p.name}</strong>{p.about && <span>{p.about}</span>}</span>
                   {(p.distance || p.chatId) && <em>{p.chatId ? "In your chats" : bands[p.distance!]}</em>}
                 </button>
@@ -119,9 +125,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
         )}
       </div>
 
-      <hr className="divider" />
-
-      <form onSubmit={submitName} role="search">
+      <form className="card search-card" onSubmit={submitName} role="search">
         <h2>Find someone by name</h2>
         <label className="field">
           Their name
@@ -130,16 +134,19 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
         <Problem text={error} />
         <button className="main" disabled={busy || !name.trim()}>Search</button>
       </form>
-      {!found && <p className="hint">They won't know you searched. If you write, you stay anonymous until you tell them who you are.</p>}
+      {!found && <p className="hint search-hint">They won't know you searched. If you write, you stay anonymous until you tell them who you are.</p>}
       {found?.results.people.length === 0 && (
-        <p role="status">Nobody called {found.for} can be found here.</p>
+        <div className="note stack" role="status">
+          <p>Nobody called {found.for} can be found here. They may not be on Touch Grass yet, or may have chosen not to be findable.</p>
+          <button type="button" className="second small" onClick={() => void copyInvite()}>Copy your link to share</button>
+        </div>
       )}
       {found && found.results.people.length > 0 && (
         <ul className="people">
           {found.results.people.map((p) => (
             <li key={p.id}>
               <button onClick={() => setChosen(p)}>
-                <Face person={p} />
+                <Face person={p} size={48} />
                 <span><strong>{p.name}</strong>{p.about && <span>{p.about}</span>}</span>
                 {(p.distance || p.chatId) && <em>{p.chatId ? "In your chats" : bands[p.distance!]}</em>}
               </button>
@@ -147,7 +154,12 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
           ))}
         </ul>
       )}
-      {found?.results.more && <p className="hint">There are more matches. Add a surname to narrow it down.</p>}
+      {found?.results.more && <p className="hint search-hint">There are more matches. Add a surname to narrow it down.</p>}
+      <div className="card share-card">
+        <h2><LinkIcon /> Your link</h2>
+        <p className="hint">Anyone with your link can message you first. You'll see a made-up name, not theirs.</p>
+        <button type="button" className="main" onClick={() => void copyInvite()}>Copy your link to share</button>
+      </div>
       {chosen && (
         <Write target={{ kind: "people", id: chosen.id, name: chosen.name }} chatId={chosen.chatId}
           about={<div className="person"><Face person={chosen} size={72} /><div>{chosen.about && <p>{chosen.about}</p>}{chosen.distance && <p className="hint">{bands[chosen.distance]}</p>}</div></div>}

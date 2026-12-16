@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { REPORT_REASONS, type ReportReason } from "@touch-grass/shared";
 import { api, explain, type Target } from "./api.ts";
+import { CloseIcon } from "./Identity.tsx";
 
 export const Toast = createContext<(text: string) => void>(() => {});
 export const useToast = () => useContext(Toast);
@@ -42,7 +43,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <button type="button" className="quiet" onClick={onClose}>Close</button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
         </header>
         {children}
       </div>
@@ -72,6 +73,7 @@ export function Safety({ target, doing, onClose, onBlocked }: {
           toast(`Blocked ${target.name}`);
           onBlocked();
         })}>Block {target.name}</button>
+        <button className="second" disabled={busy} onClick={onClose}>Not yet</button>
       </Dialog>
     );
   }

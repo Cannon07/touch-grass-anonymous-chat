@@ -6,9 +6,11 @@ import { detectCitySilently } from "./location.ts";
 import { Dialog, Problem, useAction } from "./ui.tsx";
 
 const Page = ({ children }: { children: ReactNode }) => (
-  <main className="signup">
-    <div className="signup-head"><Wordmark size={40} /></div>
-    <div className="signup-body">{children}</div>
+  <main className="signup-wrap">
+    <div className="signup">
+      <div className="signup-head"><Wordmark size={40} /></div>
+      <div className="signup-body">{children}</div>
+    </div>
   </main>
 );
 

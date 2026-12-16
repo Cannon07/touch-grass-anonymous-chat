@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { STATUS_MAX, type Me, type Nearby as NearbyList, type NearbyPerson } from "@touch-grass/shared";
 import { api, explain } from "./api.ts";
 import { Face } from "./Face.tsx";
-import { AnonymousAvatar } from "./Identity.tsx";
+import { AnonymousAvatar, LogoMark } from "./Identity.tsx";
 import { Problem, useAction } from "./ui.tsx";
 import { Write } from "./Write.tsx";
 
@@ -88,11 +88,16 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
       {!list && !error && <div className="skeleton" aria-label="Loading people nearby"><span /><span /><span /></div>}
       <Problem text={error} />
       {list && !list.enough && (
-        <div className="empty">
+        <div className="empty designed">
+          <LogoMark size={48} />
+          <strong>{list.needed <= 1 ? "It's quiet around here" : "Almost enough people"}</strong>
           <p>{list.needed <= 1
             ? "No one else is active around here right now."
-            : `We show the list once there are ${list.needed} other people around.`}</p>
-          <p>Share your link from You or check Search to message someone you know.</p>
+            : `We show the list once there are ${list.needed} other people around, so nobody can work out who is who.`}</p>
+          <div className="row">
+            <a className="main small" href="#/search">Message someone you know</a>
+            <a className="second small" href="#/you">Share your link</a>
+          </div>
         </div>
       )}
       {list?.enough && (
@@ -100,7 +105,7 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
           {list.people.map((p) => (
             <li key={p.id}>
               <button onClick={() => setChosen(p)}>
-                <Face person={p} size={44} />
+                <Face person={p} size={48} />
                 <span>
                   <strong>{p.name}</strong>
                   {(p.status || p.about) && <span>{p.status ?? p.about}</span>}
