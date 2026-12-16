@@ -818,3 +818,23 @@ body {
   .reveal-morph-anon, .reveal-morph-real, .reveal-morph-ring,
   .reveal-morph-names .from, .reveal-morph-names .to, .reveal-morph.done .reveal-morph-stage { animation-duration: 1ms; }
 }
+
+/* Chat menu: stained glass, minimal labels, only Delete is red */
+.chat-menu {
+  background:
+    linear-gradient(155deg, rgb(148 167 187 / 0.16), transparent 45%),
+    linear-gradient(25deg, rgb(240 168 50 / 0.07), transparent 55%),
+    color-mix(in srgb, var(--surface-2) 76%, transparent);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+:root[data-theme="light"] .chat-menu {
+  background:
+    linear-gradient(155deg, rgb(91 113 134 / 0.14), transparent 45%),
+    linear-gradient(25deg, rgb(217 138 22 / 0.08), transparent 55%),
+    color-mix(in srgb, var(--surface) 78%, transparent);
+}
+.chat-menu .menu-delete { margin-top: 0.35rem; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); border-radius: 0 0 0.75rem 0.75rem; }
+.badge.muted { background: var(--surface-3); color: var(--ink-2); }
+.muted-mark { display: inline-flex; margin-left: 0.4rem; color: var(--ink-3); vertical-align: -2px; }

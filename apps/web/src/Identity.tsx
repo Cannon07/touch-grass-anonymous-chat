@@ -277,3 +277,6 @@ const menuIcon = (paths: ReactNode) => ({ size = 20 }: { size?: number }) => (
 export const FlagIcon = menuIcon(<><path d="M5 21V4" /><path d="M5 4h13l-2.5 4L18 12H5" /></>);
 export const BanIcon = menuIcon(<><circle cx="12" cy="12" r="9" /><path d="m5.5 5.5 13 13" /></>);
 export const TrashIcon = menuIcon(<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>);
+export const BellIcon = menuIcon(<><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 20a2.2 2.2 0 0 0 4 0" /></>);
+export const BellOffIcon = menuIcon(<><path d="M6 9a6 6 0 0 1 10.5-4M18 9c0 5 2 6 2 6H9" /><path d="M10 20a2.2 2.2 0 0 0 4 0" /><path d="m3 3 18 18" /></>);
+export const EraserIcon = menuIcon(<><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4L12 4l8 8-6.3 6.3" /><path d="M7 21h13" /><path d="m9 11 6 6" /></>);
