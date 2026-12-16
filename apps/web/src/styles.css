@@ -292,7 +292,7 @@ input:-webkit-autofill {
   background: var(--surface-2); border: 1px solid var(--line); text-align: left; color: var(--ink);
 }
 .drawer-me:hover { background: var(--surface-3); }
-.drawer-me > span { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.drawer-me > span:not(.face) { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
 .drawer-me strong { letter-spacing: -0.012em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .drawer-me > span > span { color: var(--ink-2); font-size: 0.88rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .drawer-links { display: grid; gap: 0.25rem; }
@@ -354,7 +354,7 @@ input:-webkit-autofill {
 @media (hover: hover) { .people button:hover, .people a:hover { background: var(--surface-2); } }
 .people strong { font-weight: 620; font-size: 1.02rem; letter-spacing: -0.012em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .people button > span:not(.face), .people a > span:not(.aside):not(.face) { flex: 1; min-width: 0; display: grid; gap: 0.14rem; }
-.people .face, .people .anon-avatar { flex: 0 0 auto; }
+.face, .anon-avatar, .illustrated { flex: 0 0 auto !important; }
 .people span > span {
   color: var(--ink-2); font-size: 0.9rem; line-height: 1.35;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;

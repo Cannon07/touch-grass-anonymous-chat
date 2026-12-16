@@ -166,3 +166,101 @@ export const ChevronIcon = () => (
 export const InfoIcon = () => (
   <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><circle cx="12" cy="8" r="0.6" fill="currentColor" /></svg>
 );
+
+/**
+ * Illustrated avatars for known people without a photo — ten flat designs,
+ * assigned deterministically from the name, so a person keeps the same one
+ * everywhere and new users get one automatically. No initial letters.
+ */
+const illustratedPalettes: Array<[string, string, string]> = [
+  ["#2c2313", "#e08a3c", "#f5e6cf"], ["#232c36", "#94a7bb", "#f2f2f0"],
+  ["#2a2135", "#b39ddb", "#f3eafd"], ["#17302b", "#5fb8a6", "#e2f4ef"],
+  ["#1d2b3a", "#6fa8c9", "#e6f2fa"], ["#26221a", "#f0c75e", "#fff6dd"],
+  ["#331c18", "#e5735f", "#fdeae6"], ["#2e2419", "#c99a63", "#f7ead9"],
+  ["#1e3320", "#8fbf6f", "#edf7e4"], ["#2f1e2e", "#d98bb8", "#fbeef6"],
+];
+
+function illustration(kind: number, main: string, cream: string) {
+  const eye = "#17181c";
+  switch (kind) {
+    case 0: return (<> {/* fox */}
+      <path d="M13 10 22 20 11 24Z" fill={main} /><path d="M35 10 26 20 37 24Z" fill={main} />
+      <path d="M11 21Q24 13 37 21Q36 35 24 42Q12 35 11 21Z" fill={main} />
+      <path d="M17 32Q24 28 31 32Q28 39 24 42Q20 39 17 32Z" fill={cream} />
+      <circle cx="18" cy="26" r="1.8" fill={eye} /><circle cx="30" cy="26" r="1.8" fill={eye} />
+      <circle cx="24" cy="35" r="1.9" fill={eye} /></>);
+    case 1: return (<> {/* owl */}
+      <ellipse cx="24" cy="27" rx="13" ry="15" fill={main} />
+      <circle cx="18.5" cy="23" r="5.2" fill={cream} /><circle cx="29.5" cy="23" r="5.2" fill={cream} />
+      <circle cx="18.5" cy="23" r="2.2" fill={eye} /><circle cx="29.5" cy="23" r="2.2" fill={eye} />
+      <path d="M21.5 29h5L24 33Z" fill="#f0a832" />
+      <path d="M17 38q7 4 14 0" stroke={cream} strokeWidth="2" fill="none" strokeLinecap="round" /></>);
+    case 2: return (<> {/* cat */}
+      <path d="M13 20 15 9l8 7Z" fill={main} /><path d="M35 20 33 9l-8 7Z" fill={main} />
+      <circle cx="24" cy="28" r="13.5" fill={main} />
+      <circle cx="18.5" cy="27" r="1.9" fill={eye} /><circle cx="29.5" cy="27" r="1.9" fill={eye} />
+      <path d="M22.8 32h2.4L24 34Z" fill={eye} />
+      <path d="M8 31h7M9 36l6-2M40 31h-7M39 36l-6-2" stroke={cream} strokeWidth="1.6" strokeLinecap="round" /></>);
+    case 3: return (<> {/* bird */}
+      <ellipse cx="23" cy="29" rx="12" ry="11" fill={main} />
+      <circle cx="31" cy="19" r="7.5" fill={main} />
+      <path d="M37 18l7 2.5-7 3Z" fill="#f0a832" />
+      <circle cx="32.5" cy="17.5" r="1.7" fill={eye} />
+      <path d="M15 27q8-6 13 1-6 7-13 3Z" fill={cream} opacity="0.85" />
+      <path d="M12 34l-5 5M16 37l-3 6" stroke={main} strokeWidth="3" strokeLinecap="round" /></>);
+    case 4: return (<> {/* whale */}
+      <path d="M8 30q2-12 18-12 13 0 15 9l6-6q1 10-6 14-5 7-17 7Q10 42 8 30Z" fill={main} />
+      <path d="M12 36q12 6 26-1-4 6-14 6-9 0-12-5Z" fill={cream} opacity="0.9" />
+      <circle cx="17" cy="29" r="1.9" fill={eye} />
+      <circle cx="22" cy="11" r="1.8" fill={cream} /><circle cx="27" cy="8" r="1.4" fill={cream} /><circle cx="17" cy="8" r="1.3" fill={cream} /></>);
+    case 5: return (<> {/* moon */}
+      <path d="M33 7a18 18 0 1 0 8 26A14.5 14.5 0 0 1 33 7Z" fill={main} />
+      <path d="M36 10l1.6 4.2L42 16l-4.4 1.8L36 22l-1.6-4.2L30 16l4.4-1.8Z" fill={cream} />
+      <circle cx="38" cy="31" r="1.7" fill={cream} /></>);
+    case 6: return (<> {/* comet */}
+      <path d="M28 28 8 42M31 23 13 31M24 33l-9 12" stroke={main} strokeWidth="3.4" strokeLinecap="round" opacity="0.75" />
+      <circle cx="33" cy="16" r="10" fill={main} />
+      <circle cx="30" cy="13" r="3" fill={cream} opacity="0.85" />
+      <circle cx="38" cy="21" r="1.8" fill={eye} opacity="0.35" /></>);
+    case 7: return (<> {/* bear */}
+      <circle cx="14" cy="15" r="6" fill={main} /><circle cx="34" cy="15" r="6" fill={main} />
+      <circle cx="14" cy="15" r="2.8" fill={cream} /><circle cx="34" cy="15" r="2.8" fill={cream} />
+      <circle cx="24" cy="29" r="14" fill={main} />
+      <ellipse cx="24" cy="34" rx="6.5" ry="5" fill={cream} />
+      <circle cx="18" cy="26" r="1.9" fill={eye} /><circle cx="30" cy="26" r="1.9" fill={eye} />
+      <ellipse cx="24" cy="32.5" rx="2.4" ry="1.7" fill={eye} /></>);
+    case 8: return (<> {/* frog */}
+      <circle cx="15" cy="16" r="6" fill={main} /><circle cx="33" cy="16" r="6" fill={main} />
+      <circle cx="15" cy="16" r="3.4" fill={cream} /><circle cx="33" cy="16" r="3.4" fill={cream} />
+      <circle cx="15" cy="16" r="1.7" fill={eye} /><circle cx="33" cy="16" r="1.7" fill={eye} />
+      <ellipse cx="24" cy="31" rx="15" ry="12" fill={main} />
+      <path d="M16 33q8 6 16 0" stroke={eye} strokeWidth="2" fill="none" strokeLinecap="round" />
+      <circle cx="13" cy="31" r="2.4" fill="#e5735f" opacity="0.65" /><circle cx="35" cy="31" r="2.4" fill="#e5735f" opacity="0.65" /></>);
+    default: return (<> {/* moth */}
+      <ellipse cx="15" cy="20" rx="10" ry="7" fill={main} transform="rotate(-32 15 20)" />
+      <ellipse cx="33" cy="20" rx="10" ry="7" fill={main} transform="rotate(32 33 20)" />
+      <ellipse cx="16" cy="33" rx="8" ry="5.5" fill={main} opacity="0.75" transform="rotate(28 16 33)" />
+      <ellipse cx="32" cy="33" rx="8" ry="5.5" fill={main} opacity="0.75" transform="rotate(-28 32 33)" />
+      <ellipse cx="24" cy="27" rx="3.2" ry="11" fill={cream} />
+      <path d="M22 17q-5-7-10-8M26 17q5-7 10-8" stroke={cream} strokeWidth="1.8" fill="none" strokeLinecap="round" /></>);
+  }
+}
+
+export function IllustratedAvatar({ name, size = 44 }: { name: string; size?: number }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const kind = useMemo(() => {
+    const rand = seeded(name.toLowerCase());
+    return Math.floor(rand() * 10);
+  }, [name]);
+  const [bg, main, cream] = illustratedPalettes[kind]!;
+  return (
+    <svg className="face revealed illustrated" width={size} height={size} viewBox="0 0 48 48"
+      role="img" aria-label={name} style={{ width: size, height: size }}>
+      <defs><clipPath id={`ill-${uid}`}><circle cx="24" cy="24" r="24" /></clipPath></defs>
+      <g clipPath={`url(#ill-${uid})`}>
+        <rect width="48" height="48" fill={bg} />
+        {illustration(kind, main, cream)}
+      </g>
+    </svg>
+  );
+}

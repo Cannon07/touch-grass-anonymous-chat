@@ -1,12 +1,11 @@
 import { PHOTO_SIZE, type Chat, type RealPerson } from "@touch-grass/shared";
-import { AnonymousAvatar } from "./Identity.tsx";
+import { AnonymousAvatar, IllustratedAvatar } from "./Identity.tsx";
 
-/** A real person, in focus: their photo, or a name plate with their initial. */
+/** A real person, in focus: their photo, or their assigned illustration. */
 export function Face({ person, size = 44 }: { person: Pick<RealPerson, "name" | "photo">; size?: number }) {
-  const style = { width: size, height: size, fontSize: size * 0.45 };
   return person.photo
-    ? <img className="face revealed" style={style} src={person.photo} alt="" />
-    : <span className="face revealed" style={style} aria-hidden="true">{[...person.name][0]}</span>;
+    ? <img className="face revealed" style={{ width: size, height: size }} src={person.photo} alt="" />
+    : <IllustratedAvatar name={person.name} size={size} />;
 }
 
 /** What to call the other person: their real name once you may know it, otherwise their username. */
