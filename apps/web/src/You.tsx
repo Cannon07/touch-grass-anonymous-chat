@@ -26,6 +26,7 @@ function Row({ icon, label, sub, value, tone }: {
 export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "ready" }>; onMe: (me: Me) => void; onLogOut: () => void }) {
   const toast = useToast();
   const [confirmOut, setConfirmOut] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
   const shareUrl = `${location.origin}/#/to/${me.linkId}`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const verified = me.profile.state === "verified" ? me.profile : null;
@@ -102,9 +103,31 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
 
       <h2 className="settings-head">Safety &amp; help</h2>
       <div className="settings-card">
-        <Row icon={<ShieldIcon />} label="Report or block" sub="From any chat's options. They won't be told, and blocking can't be undone yet." />
-        <Row icon={<EyeOffIcon />} label="How reveal works" sub="Reveal tells one person who you are in that chat. Swapping names reveals you both at the same moment, only if you both agree." tone="anon" />
-        <Row icon={<InfoIcon />} label="Adults only" sub="Touch Grass is for people 18 or over. No threats, harassment, or sexual content involving anyone under 18." />
+        <button type="button" className="settings-row settings-expand" aria-expanded={safetyOpen}
+          onClick={() => setSafetyOpen((open) => !open)}>
+          <span className="settings-chip" aria-hidden="true"><ShieldIcon /></span>
+          <span className="settings-row-text">
+            <span>Safety &amp; help</span>
+            <small>Report or block, how reveal works, and the rules</small>
+          </span>
+          <span className={safetyOpen ? "settings-chevron open" : "settings-chevron"} aria-hidden="true"><ChevronIcon /></span>
+        </button>
+        <div className={safetyOpen ? "settings-expand-body open" : "settings-expand-body"} aria-hidden={!safetyOpen}>
+          <div className="settings-expand-inner">
+            <div className="settings-point">
+              <strong>Report or block</strong>
+              <p>From any chat's options. They won't be told, and blocking can't be undone yet.</p>
+            </div>
+            <div className="settings-point">
+              <strong>How reveal works</strong>
+              <p>Reveal tells one person who you are in that chat. Swapping names reveals you both at the same moment, only if you both agree.</p>
+            </div>
+            <div className="settings-point">
+              <strong>Adults only</strong>
+              <p>Touch Grass is for people 18 or over. No threats, harassment, or sexual content involving anyone under 18.</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <h2 className="settings-head">About</h2>

@@ -602,3 +602,24 @@ dialog::backdrop { background: rgb(8 8 11 / 0.62); backdrop-filter: blur(6px); }
 @media (prefers-reduced-motion: reduce) {
   .avatar-edit .face, .avatar-edit-overlay, .avatar-edit-badge, .avatar-remove { transition: none; }
 }
+
+/* Expandable settings section (Safety & help) */
+.settings-expand {
+  width: 100%; border: 0; background: none; color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.settings-expand:hover { background: var(--surface-3); }
+.settings-expand .settings-chevron { transition: transform 220ms ease; }
+.settings-expand .settings-chevron.open { transform: rotate(90deg); }
+.settings-expand-body {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows 260ms ease, opacity 220ms ease;
+}
+.settings-expand-body.open { grid-template-rows: 1fr; opacity: 1; }
+.settings-expand-inner { overflow: hidden; min-height: 0; }
+.settings-point { padding: 0.9rem 1.05rem 0.9rem 4.3rem; border-top: 1px solid var(--line); }
+.settings-point strong { display: block; font-weight: 620; letter-spacing: -0.01em; margin-bottom: 0.2rem; }
+.settings-point p { margin: 0; color: var(--ink-2); font-size: 0.92rem; line-height: 1.55; }
+@media (prefers-reduced-motion: reduce) {
+  .settings-expand-body, .settings-expand .settings-chevron { transition: none; }
+}
