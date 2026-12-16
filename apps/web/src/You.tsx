@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from "react";
 import type { Me } from "@touch-grass/shared";
-import { Face } from "./Face.tsx";
 import {
   AnonymousAvatar, ChevronIcon, EyeOffIcon, InfoIcon, LinkIcon, LogoMark, LogoutIcon, MoonIcon, ShieldIcon, UserIcon,
 } from "./Identity.tsx";
-import { PrivacyToggles, RealName } from "./RealName.tsx";
+import { PrivacyToggles, ProfilePhotoEditor, RealName } from "./RealName.tsx";
 import { Dialog, useToast } from "./ui.tsx";
 
 /** One Telegram-style settings row: icon chip, label, optional value/chevron. */
@@ -59,7 +58,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
       </div>
 
       <div className="settings-profile">
-        {verified ? <Face person={verified} size={68} /> : <AnonymousAvatar name={me.username} size={68} />}
+        {verified ? <ProfilePhotoEditor profile={verified} onMe={onMe} size={68} /> : <AnonymousAvatar name={me.username} size={68} />}
         <div>
           <strong>{verified ? verified.name : me.username}</strong>
           <span>{verified?.handle ? `@${verified.handle}` : `@${me.username}`}</span>

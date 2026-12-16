@@ -564,3 +564,41 @@ dialog::backdrop { background: rgb(8 8 11 / 0.62); backdrop-filter: blur(6px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Profile photo editor: hovering pencil instead of a separate button */
+.avatar-edit-wrap { position: relative; flex: none; display: inline-grid; }
+.avatar-edit {
+  position: relative; flex: none; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer; overflow: visible;
+}
+.avatar-edit .face { display: block; transition: filter 180ms ease, transform 180ms ease; }
+.avatar-edit:hover .face, .avatar-edit:focus-visible .face { filter: brightness(0.55); }
+.avatar-edit:active .face { transform: scale(0.97); }
+.avatar-edit-overlay {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  border-radius: 50%; color: #fff; opacity: 0; transform: scale(0.8);
+  transition: opacity 180ms ease, transform 180ms ease; pointer-events: none;
+}
+.avatar-edit:hover .avatar-edit-overlay, .avatar-edit:focus-visible .avatar-edit-overlay {
+  opacity: 1; transform: scale(1);
+}
+.avatar-edit-badge {
+  position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--ink); color: var(--bg); border: 2px solid var(--bg);
+  transition: transform 180ms ease; pointer-events: none;
+}
+.avatar-edit:hover .avatar-edit-badge { transform: scale(1.12) rotate(-8deg); }
+.avatar-remove {
+  position: absolute; top: -4px; right: -4px; z-index: 1;
+  display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border-radius: 50%; border: 2px solid var(--bg);
+  background: var(--surface-3); color: var(--ink-2); font-size: 15px; line-height: 1;
+  opacity: 0; transition: opacity 160ms ease, color 160ms ease, background 160ms ease;
+}
+.avatar-edit-wrap:hover .avatar-remove, .avatar-remove:focus-visible { opacity: 1; }
+.avatar-remove:hover { background: var(--danger-soft); color: var(--danger); }
+@media (hover: none) { .avatar-remove { opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) {
+  .avatar-edit .face, .avatar-edit-overlay, .avatar-edit-badge, .avatar-remove { transition: none; }
+}
