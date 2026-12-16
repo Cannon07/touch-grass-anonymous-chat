@@ -101,7 +101,7 @@ function Settings({ profile, onMe }: { profile: Extract<Profile, { state: "verif
         <p className="hint">Use your real name so your friends recognize you and can message you anonymously.</p>
         <label className="field">
           Username (for your personal link)
-          <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="sohamyedgaonkar" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} value={handle} onChange={(e) => setHandle(cleanHandleInput(e.target.value))} />
+          <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="username" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} value={handle} onChange={(e) => setHandle(cleanHandleInput(e.target.value))} />
         </label>
         {handle && (
           <p className="hint">
