@@ -9,9 +9,9 @@ where exists (
   where m.chat_id = c.id
     and (
       a.is_fake
-      or (pr.name = 'Alice Moreau' and pr.about = 'Paints the canal boats')
-      or (pr.name = 'Ben Kowalski' and pr.about = 'Repairs old radios')
-      or (pr.name = 'Chloe Vance' and pr.about = 'Grows prize tomatoes')
+      or (pr.real_name = 'Alice Moreau' and pr.about = 'Paints the canal boats')
+      or (pr.real_name = 'Ben Kowalski' and pr.about = 'Repairs old radios')
+      or (pr.real_name = 'Chloe Vance' and pr.about = 'Grows prize tomatoes')
     )
 );
 
@@ -24,9 +24,9 @@ where exists (
   where (al.id = r.reported_alias_id or al.id = r.reporter_alias_id)
     and (
       a.is_fake
-      or (pr.name = 'Alice Moreau' and pr.about = 'Paints the canal boats')
-      or (pr.name = 'Ben Kowalski' and pr.about = 'Repairs old radios')
-      or (pr.name = 'Chloe Vance' and pr.about = 'Grows prize tomatoes')
+      or (pr.real_name = 'Alice Moreau' and pr.about = 'Paints the canal boats')
+      or (pr.real_name = 'Ben Kowalski' and pr.about = 'Repairs old radios')
+      or (pr.real_name = 'Chloe Vance' and pr.about = 'Grows prize tomatoes')
     )
 );
 
@@ -36,8 +36,8 @@ where a.is_fake
      select 1 from identity.profiles pr
      where pr.account_id = a.id
        and (
-         (pr.name = 'Alice Moreau' and pr.about = 'Paints the canal boats')
-         or (pr.name = 'Ben Kowalski' and pr.about = 'Repairs old radios')
-         or (pr.name = 'Chloe Vance' and pr.about = 'Grows prize tomatoes')
+         (pr.real_name = 'Alice Moreau' and pr.about = 'Paints the canal boats')
+         or (pr.real_name = 'Ben Kowalski' and pr.about = 'Repairs old radios')
+         or (pr.real_name = 'Chloe Vance' and pr.about = 'Grows prize tomatoes')
        )
    );
