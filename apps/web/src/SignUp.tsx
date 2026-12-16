@@ -236,12 +236,12 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
       <form onSubmit={submit}>
         <label className="field">
           Your real name
-          <input autoComplete="name" placeholder="Soham Yedgaonkar" maxLength={REAL_NAME_MAX} required autoFocus value={name} onChange={(e) => onNameChange(e.target.value)} />
+          <input autoComplete="name" placeholder="Your name" maxLength={REAL_NAME_MAX} required autoFocus value={name} onChange={(e) => onNameChange(e.target.value)} />
         </label>
         <p className="hint">Please use your real name — your friends won't be able to message you anonymously without it.</p>
         <label className="field">
           Unique username (for your personal link)
-          <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="sohamyedgaonkar" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} required value={username}
+          <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="username" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} required value={username}
             onChange={(e) => { setEditedHandle(true); setUsername(cleanHandleInput(e.target.value)); }} />
         </label>
         <p className="hint">
