@@ -27,6 +27,14 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
   const [confirmOut, setConfirmOut] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme !== "light");
+  const toggleTheme = (nextDark: boolean) => {
+    setDark(nextDark);
+    if (nextDark) delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = "light";
+    localStorage.setItem("tg-theme", nextDark ? "dark" : "light");
+  };
   const shareUrl = `${location.origin}/#/to/${me.linkId}`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const verified = me.profile.state === "verified" ? me.profile : null;
@@ -117,7 +125,15 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
 
       <h2 className="settings-head">Appearance</h2>
       <div className="settings-card">
-        <Row icon={<MoonIcon />} label="Theme" sub="Dark, always — anonymous stays frosted, reveal stays warm." value="Dark" tone="reveal" />
+        <label className="settings-row theme-row">
+          <span className="settings-chip reveal" aria-hidden="true"><MoonIcon /></span>
+          <span className="settings-row-text">
+            <span>Dark theme</span>
+            <small>{dark ? "Anonymous stays frosted, reveal stays warm." : "Light theme — same frosted anonymous, warm reveal."}</small>
+          </span>
+          <input type="checkbox" role="switch" className="theme-switch" checked={dark}
+            aria-label="Dark theme" onChange={(e) => toggleTheme(e.target.checked)} />
+        </label>
       </div>
 
       <h2 className="settings-head">Safety &amp; help</h2>
@@ -151,12 +167,30 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
 
       <h2 className="settings-head">About</h2>
       <div className="settings-card">
-        <div className="settings-row">
+        <button type="button" className="settings-row settings-expand" aria-expanded={aboutOpen}
+          onClick={() => setAboutOpen((open) => !open)}>
           <span className="settings-chip plain" aria-hidden="true"><LogoMark size={30} /></span>
           <span className="settings-row-text">
             <span>Touch Grass</span>
             <small>Anonymous first. Reveal when ready.</small>
           </span>
+          <span className={aboutOpen ? "settings-chevron open" : "settings-chevron"} aria-hidden="true"><ChevronIcon /></span>
+        </button>
+        <div className={aboutOpen ? "settings-expand-body open" : "settings-expand-body"} aria-hidden={!aboutOpen}>
+          <div className="settings-expand-inner">
+            <div className="settings-point">
+              <strong>What it is</strong>
+              <p>Message someone whose name you know, without them knowing yours. You appear under a made-up name until you choose to reveal yourself.</p>
+            </div>
+            <div className="settings-point">
+              <strong>How it works</strong>
+              <p>Find someone nearby or by name, send the first message anonymously, and reveal when you're ready — or offer to swap names so you both come into focus at once.</p>
+            </div>
+            <div className="settings-point">
+              <strong>Your number stays yours</strong>
+              <p>Your phone number is never shown to anyone. Chats aren't end-to-end encrypted, and we only open one if it's reported.</p>
+            </div>
+          </div>
         </div>
       </div>
 

@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import "./styles.css";
 
+// Dark by default; a saved light choice applies before first paint.
+if (localStorage.getItem("tg-theme") === "light") document.documentElement.dataset.theme = "light";
+
 class Fallback extends Component<{ children: ReactNode }, { broken: boolean }> {
   override state = { broken: false };
   static getDerivedStateFromError = () => ({ broken: true });
