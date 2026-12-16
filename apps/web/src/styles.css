@@ -765,3 +765,56 @@ body {
 .theme-switch:checked { background: var(--ink); border-color: var(--ink); }
 .theme-switch:checked::after { transform: translateX(1.25rem); background: var(--bg); }
 .theme-switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Reveal animation: frosted anonymous focus-pulls into the real you */
+.reveal-morph { display: grid; justify-items: center; gap: 0.9rem; padding: 1.3rem 1rem 0.6rem; text-align: center; }
+.reveal-morph-stage { position: relative; width: 96px; height: 96px; }
+.reveal-morph-anon, .reveal-morph-real { position: absolute; inset: 0; display: grid; place-items: center; }
+.reveal-morph-anon { animation: reveal-anon-out 1150ms cubic-bezier(0.2, 0.8, 0.25, 1) forwards; }
+.reveal-morph-real { animation: reveal-real-in 1150ms cubic-bezier(0.2, 0.8, 0.25, 1) forwards; }
+@keyframes reveal-anon-out {
+  0% { opacity: 1; filter: blur(0) saturate(0.7); transform: scale(1); }
+  45% { opacity: 0.85; filter: blur(6px) saturate(0.4); transform: scale(1.04); }
+  100% { opacity: 0; filter: blur(14px) saturate(0.2); transform: scale(1.12); }
+}
+@keyframes reveal-real-in {
+  0% { opacity: 0; filter: blur(16px) saturate(0.25); transform: scale(0.9); }
+  40% { opacity: 0.55; }
+  75% { filter: blur(3px) saturate(0.85); transform: scale(1.03); }
+  100% { opacity: 1; filter: blur(0) saturate(1); transform: scale(1); }
+}
+.reveal-morph-ring {
+  position: absolute; inset: -7px; border-radius: 50%;
+  border: 2px solid var(--reveal); opacity: 0;
+  animation: reveal-ring 1150ms ease-out forwards;
+}
+@keyframes reveal-ring {
+  0%, 45% { opacity: 0; transform: scale(0.92); }
+  70% { opacity: 0.9; box-shadow: 0 0 0 6px var(--reveal-soft), 0 0 34px rgb(240 168 50 / 0.45); }
+  100% { opacity: 0.55; transform: scale(1.02); box-shadow: 0 0 0 3px var(--reveal-soft), 0 0 18px rgb(240 168 50 / 0.3); }
+}
+.reveal-morph-names { position: relative; display: grid; justify-items: center; min-height: 1.7rem; }
+.reveal-morph-names .from {
+  position: absolute; color: var(--ink-2); font-weight: 600;
+  animation: reveal-name-out 1150ms ease forwards;
+}
+.reveal-morph-names .to {
+  font-size: 1.15rem; letter-spacing: -0.015em;
+  animation: reveal-name-in 1150ms ease forwards;
+}
+@keyframes reveal-name-out {
+  0%, 35% { opacity: 1; filter: blur(0); transform: translateY(0); }
+  100% { opacity: 0; filter: blur(6px); transform: translateY(-0.45rem); }
+}
+@keyframes reveal-name-in {
+  0%, 40% { opacity: 0; filter: blur(8px); transform: translateY(0.5rem); }
+  100% { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+.reveal-morph.done .reveal-morph-stage { animation: reveal-settle 450ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes reveal-settle {
+  0% { transform: scale(1); } 45% { transform: scale(1.05); } 100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-morph-anon, .reveal-morph-real, .reveal-morph-ring,
+  .reveal-morph-names .from, .reveal-morph-names .to, .reveal-morph.done .reveal-morph-stage { animation-duration: 1ms; }
+}
