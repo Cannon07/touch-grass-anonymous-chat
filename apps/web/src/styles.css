@@ -78,11 +78,11 @@ button:disabled { cursor: default; }
 @keyframes skeleton-pulse { 50% { opacity: 0.45; } }
 
 /* Identity: frosted when anonymous, sharp and warm once known */
-.anon-avatar { display: block; flex: none; border-radius: 50%; }
+.anon-avatar { display: block; flex: none; flex-shrink: 0; aspect-ratio: 1 / 1; border-radius: 50%; }
 .anon-bg { fill: var(--anon-bg); }
 .anon-ring { stroke: var(--line); stroke-width: 1.5; }
 .face {
-  display: grid; place-items: center; flex: none; border-radius: 50%; object-fit: cover;
+  display: grid; place-items: center; flex: none; flex-shrink: 0; aspect-ratio: 1 / 1; border-radius: 50%; object-fit: cover;
   background: var(--reveal-soft); color: var(--reveal-deep); font-weight: 650;
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -226,7 +226,8 @@ button:disabled { cursor: default; }
 .people a[aria-current] { background: var(--surface-2); border-color: var(--line); }
 @media (hover: hover) { .people button:hover, .people a:hover { background: var(--surface-2); } }
 .people strong { font-weight: 600; font-size: 1rem; letter-spacing: -0.01em; }
-.people button > span, .people a > span:not(.aside) { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.people button > span:not(.face), .people a > span:not(.aside):not(.face) { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.people .face, .people .anon-avatar { flex: 0 0 auto; }
 .people span > span { color: var(--ink-2); font-size: 0.875rem; overflow-wrap: anywhere; }
 .people a span > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .people em { flex: none; font-style: normal; font-size: 0.78rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); font-weight: 600; }
