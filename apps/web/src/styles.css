@@ -1,57 +1,34 @@
 /*
  * Blur → Reveal. Anonymous is cool, frosted and out of focus; revealed is
  * warm and sharp. Colour encodes identity state and nothing else — the rest
- * is neutral ink on paper, hairlines, and whitespace.
+ * is neutral light ink on near-black, hairlines, and whitespace. Dark by default.
  */
 :root {
-  color-scheme: light;
-  --bg: #fafaf8;
-  --surface: #ffffff;
-  --surface-2: #f3f3f0;
-  --ink: #141417;
-  --ink-2: #6e6e76;
-  --line: #e8e8e3;
-  --anon: #64748b;
-  --anon-bg: #e9eef3;
-  --anon-soft: #eef2f6;
-  --reveal: #d97706;
-  --reveal-deep: #b45309;
-  --reveal-soft: #fdf3e3;
-  --danger: #c0392b;
-  --danger-soft: #fbeae8;
-  --bubble-mine: #23272f;
-  --bubble-mine-ink: #ffffff;
-  --shadow: 0 12px 40px rgb(20 20 23 / 0.08);
-  --shadow-sm: 0 1px 3px rgb(20 20 23 / 0.06);
+  color-scheme: dark;
+  --bg: #0f0f12;
+  --surface: #1a1a1f;
+  --surface-2: #222228;
+  --ink: #f2f2f0;
+  --ink-2: #a1a1aa;
+  --line: #26262c;
+  --anon: #94a7bb;
+  --anon-bg: #232c36;
+  --anon-soft: #1d242e;
+  --reveal: #f0a832;
+  --reveal-deep: #f5bc5c;
+  --reveal-soft: #2c2313;
+  --danger: #e5735f;
+  --danger-soft: #331c18;
+  --bubble-mine: #e8e8e3;
+  --bubble-mine-ink: #141417;
+  --shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.35);
   color: var(--ink);
   background: var(--bg);
   font: 400 1rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
   accent-color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #0f0f12;
-    --surface: #1a1a1f;
-    --surface-2: #222228;
-    --ink: #f2f2f0;
-    --ink-2: #a1a1aa;
-    --line: #26262c;
-    --anon: #94a7bb;
-    --anon-bg: #232c36;
-    --anon-soft: #1d242e;
-    --reveal: #f0a832;
-    --reveal-deep: #f5bc5c;
-    --reveal-soft: #2c2313;
-    --danger: #e5735f;
-    --danger-soft: #331c18;
-    --bubble-mine: #e8e8e3;
-    --bubble-mine-ink: #141417;
-    --shadow: 0 12px 40px rgb(0 0 0 / 0.45);
-    --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.35);
-  }
 }
 * { box-sizing: border-box; margin: 0; }
 html, body, #root { height: 100%; }
