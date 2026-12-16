@@ -67,7 +67,7 @@ export function Safety({ target, doing, onClose, onBlocked }: {
         <p>If they also use another name here, it may still show up, but nothing you send each other will arrive. We don't tell you which name, because that would reveal who they are.</p>
         <p>You can't undo this yet.</p>
         <Problem text={error} />
-        <button className="main" disabled={busy} onClick={() => run(async () => {
+        <button className="danger" disabled={busy} onClick={() => run(async () => {
           await api.block(target);
           toast(`Blocked ${target.name}`);
           onBlocked();
@@ -108,7 +108,7 @@ export function Safety({ target, doing, onClose, onBlocked }: {
         </label>
         <p className="hint">{target.kind === "chats" ? "We keep a copy of the recent messages so we can review them." : "We keep a note of who they are so we can review it."} They won't be told who reported them.</p>
         <Problem text={error} />
-        <button className="main" disabled={busy || !reason}>Send report</button>
+        <button className="danger" disabled={busy || !reason}>Send report</button>
       </form>
     </Dialog>
   );

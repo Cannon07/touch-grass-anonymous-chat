@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { MESSAGE_MAX, type Chat, type Me, type Message } from "@touch-grass/shared";
 import { api, explain, subscribe } from "./api.ts";
 import { Avatar, nameOf } from "./Face.tsx";
+import { EyeIcon, EyeOffIcon } from "./Identity.tsx";
 import { Reveal, type RevealStep } from "./Reveal.tsx";
 import { Dialog, Problem, Safety, useAction, useToast, when } from "./ui.tsx";
 
@@ -30,6 +31,7 @@ export function ChatList({ chats, currentId }: { chats: Chat[] | null; currentId
   return (
     <section className="pane chats">
       <h1>Chats</h1>
+      {chats === null && <div className="skeleton" aria-label="Loading chats"><span /><span /><span /></div>}
       {requests.length > 0 && <>
         <h2>Waiting for your answer</h2>
         <ul className="people">{requests.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>
@@ -119,13 +121,44 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
         <Avatar chat={chat} size={40} />
         <div>
           <h1>{name}</h1>
-          {chat.person && chat.username && <span>Here as {chat.username}. </span>}
-          <span>{chat.youAreKnown ? "They know who you are" : `They know you as ${chat.youAre}`}</span>
+          <span>{chat.person
+            ? chat.username ? `You know who they are · here as ${chat.username}` : "You know who they are"
+            : chat.username ? `Anonymous as ${chat.username}` : "Anonymous"}</span>
         </div>
         <button className="quiet" onClick={() => setDoing("menu")}>Options</button>
       </header>
+      {(state === "open" || state === "sent") && (
+        chat.youAreKnown ? (
+          <div className="identity-bar known">
+            <EyeIcon />
+            <p><strong>{name}</strong> knows who you are.</p>
+          </div>
+        ) : (
+          <div className="identity-bar">
+            <EyeOffIcon />
+            <p>You're anonymous as <strong>{chat.youAre}</strong>.{state === "sent" ? " You can reveal yourself if they accept." : ` ${name} doesn't know it's you yet.`}</p>
+            {state === "open" && (
+              <span className="row">
+                {chat.canOffer && <button className="second small" onClick={() => setDoing("offer")}>Offer to swap names</button>}
+                <button className="main small reveal-btn" onClick={() => setDoing("reveal")}>Reveal</button>
+              </span>
+            )}
+          </div>
+        )
+      )}
+      {state === "open" && !chat.person && chat.username && chat.youAreKnown && (
+        <div className="identity-bar">
+          <EyeOffIcon />
+          <p><strong>{chat.username}</strong> is still anonymous to you.</p>
+          {chat.canOffer && <button className="second small" onClick={() => setDoing("offer")}>Offer to swap names</button>}
+        </div>
+      )}
       <div className="messages" role="log">
         <Problem text={loadError} />
+        {messages === null && !loadError && <div className="skeleton" aria-label="Loading messages"><span /><span /></div>}
+        {chat.person && chat.username && (
+          <p className="system-pill">{chat.username} is {chat.person.name}</p>
+        )}
         {messages?.map((m, i) => (
           <div key={m.id} className={m.mine ? "message mine" : "message"}>
             <p>{m.text}</p>
@@ -170,12 +203,10 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
       {doing === "menu" && (
         <Dialog title={name} onClose={() => setDoing(null)}>
           <div className="menu">
-            {state === "open" && !chat.youAreKnown && <button className="second" onClick={() => setDoing("reveal")}>Tell them who you are</button>}
-            {chat.canOffer && <button className="second" onClick={() => setDoing("offer")}>Offer to swap names</button>}
             {chat.offer === "theirs" && <button className="second" onClick={() => setDoing("swap")}>Accept their offer to swap names</button>}
-            <button className="second" onClick={() => setDoing("report")}>Report {name}</button>
-            <button className="second" onClick={() => setDoing("block")}>Block {name}</button>
-            {state === "open" && <button className="second" onClick={() => setDoing("delete")}>Delete this chat</button>}
+            <button className="second danger-text" onClick={() => setDoing("report")}>Report {name}</button>
+            <button className="second danger-text" onClick={() => setDoing("block")}>Block {name}</button>
+            {state === "open" && <button className="second danger-text" onClick={() => setDoing("delete")}>Delete this chat</button>}
           </div>
         </Dialog>
       )}
@@ -183,7 +214,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
         <Dialog title="Delete this chat?" onClose={() => setDoing(null)}>
           <p>It disappears for both of you, and can't be brought back.</p>
           <Problem text={error} />
-          <button className="main" disabled={busy} onClick={() => run(async () => {
+          <button className="danger" disabled={busy} onClick={() => run(async () => {
             await api.remove(id);
             toast("Chat deleted");
             leave();

@@ -96,7 +96,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
             {supportsPicker ? "Or enter a phone number" : "Phone number, with country code"}
             <input type="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
-          <button className={supportsPicker ? "second" : "main"} disabled={busy || !phone.trim()}>Look up</button>
+          <button className="main" disabled={busy || !phone.trim()}>Look up</button>
         </form>
         {contactMatches?.checked && contactMatches.people.length === 0 && (
           <div className="note stack">
@@ -128,7 +128,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
           <input type="search" autoComplete="off" maxLength={REAL_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <Problem text={error} />
-        <button className="second" disabled={busy || !name.trim()}>Search</button>
+        <button className="main" disabled={busy || !name.trim()}>Search</button>
       </form>
       {!found && <p className="hint">They won't know you searched. If you write, you stay anonymous until you tell them who you are.</p>}
       {found?.results.people.length === 0 && (

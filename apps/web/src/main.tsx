@@ -1,6 +1,5 @@
 import { Component, StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/national-park/index.css";
 import { App } from "./App.tsx";
 import "./styles.css";
 

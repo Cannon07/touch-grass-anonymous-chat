@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { OPENING_MAX } from "@touch-grass/shared";
 import { api, type Target } from "./api.ts";
+import { AnonymousAvatar } from "./Identity.tsx";
 import { Dialog, Problem, Safety, useAction, useToast } from "./ui.tsx";
 
 /** Writing the one opening message, to someone nearby or someone found by name. */
@@ -32,11 +33,22 @@ export function Write({ target, chatId, about, hint, onClose, onSent, onBlocked,
         <button className="main" onClick={() => goToChat(chatId)}>Open your chat</button>
       ) : (
         <form onSubmit={submit}>
+          <div className="preview" aria-live="polite">
+            <span className="preview-label">They'll see</span>
+            <span className="preview-who">
+              <AnonymousAvatar name="anonymous" size={36} />
+              A one-off made-up name
+              <span className="hint">— generated for this chat, not your real name</span>
+            </span>
+            <span className={text.trim() ? "preview-bubble" : "preview-bubble empty-bubble"}>
+              {text.trim() || "Your message will appear here, exactly as they see it."}
+            </span>
+          </div>
           <label className="field">
             Your first message
             <textarea autoFocus rows={3} maxLength={OPENING_MAX} required value={text} onChange={(e) => setText(e.target.value)} />
           </label>
-          <p className="hint">{hint}</p>
+          <p className="hint">{hint} If they accept, you can reveal yourself whenever you're ready.</p>
           <Problem text={error} />
           <button className="main" disabled={busy || !text.trim()}>Send</button>
         </form>

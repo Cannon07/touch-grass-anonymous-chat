@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ABOUT_MAX, HANDLE_MAX, HANDLE_MIN, REAL_NAME_MAX, type Me } from "@touch-grass/shared";
 import { api } from "./api.ts";
-import { Meadow } from "./Grass.tsx";
+import { Wordmark } from "./Identity.tsx";
 import { detectCitySilently } from "./location.ts";
 import { Problem, useAction } from "./ui.tsx";
 
-const verge = ["mossyfox12", "shylark80", "dustyhare31", "luckywren77", "mellowowl45", "windytoad19", "quietelk62", "sunnymoth28", "boldvole93", "hazyibis50", "keenstoat14", "merrynewt66"];
-
 const Page = ({ children }: { children: ReactNode }) => (
   <main className="signup">
-    <div className="sky"><Meadow names={verge} /></div>
+    <div className="signup-head"><Wordmark size={40} /></div>
     <div className="signup-body">{children}</div>
   </main>
 );
@@ -18,6 +16,7 @@ export function SignIn({ onDone }: { onDone: () => void }) {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [resent, setResent] = useState(false);
   const { busy, error, run } = useAction();
 
   if (!sent) {
@@ -31,8 +30,13 @@ export function SignIn({ onDone }: { onDone: () => void }) {
     };
     return (
       <Page>
-        <h1>Talk to whoever's around</h1>
-        <p>Message people nearby or anyone in your contacts anonymously. Nobody knows it's you unless you tell them.</p>
+        <h1>Say it first. Reveal when you're ready.</h1>
+        <p className="lede">Message people nearby or anyone in your contacts anonymously. Nobody knows it's you unless you tell them.</p>
+        <ol className="steps">
+          <li><b>1</b><span><strong>Find someone</strong> — nearby, or by name and number.</span></li>
+          <li><b>2</b><span><strong>Message anonymously</strong> — they see a made-up name, not yours.</span></li>
+          <li><b>3</b><span><strong>Reveal when ready</strong> — only if and when you choose to.</span></li>
+        </ol>
         <form onSubmit={submit}>
           <label className="field">
             Phone number, with country code
@@ -52,6 +56,11 @@ export function SignIn({ onDone }: { onDone: () => void }) {
       onDone();
     });
   };
+  const resend = () => void run(async () => {
+    const { signedIn } = await api.requestCode(phone);
+    if (signedIn) onDone();
+    else setResent(true);
+  });
   return (
     <Page>
       <h1>Enter your code</h1>
@@ -63,7 +72,11 @@ export function SignIn({ onDone }: { onDone: () => void }) {
         </label>
         <Problem text={error} />
         <button className="main" disabled={busy}>Sign in</button>
-        <button type="button" className="quiet" onClick={() => { setSent(false); setCode(""); }}>Use a different number</button>
+        {resent && <p className="hint" role="status">A new code is on its way to {phone}.</p>}
+        <div className="row">
+          <button type="button" className="quiet" disabled={busy} onClick={resend}>Resend code</button>
+          <button type="button" className="quiet" onClick={() => { setSent(false); setCode(""); setResent(false); }}>Use a different number</button>
+        </div>
       </form>
     </Page>
   );
@@ -130,7 +143,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
   const [username, setUsername] = useState("");
   const [editedHandle, setEditedHandle] = useState(false);
   const [about, setAbout] = useState("");
-  const [searchable, setSearchable] = useState(true);
+  const [searchable, setSearchable] = useState(false);
   const [check, setCheck] = useState<{ forHandle: string; available: boolean; reason?: string } | null>(null);
   const cityRef = useRef<Promise<string | null> | null>(null);
   const { busy, error, run } = useAction();
@@ -198,7 +211,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
         </label>
         <label className="check">
           <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
-          Let friends find me by name or phone number
+          <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in You.</small></span>
         </label>
         <Problem text={error} />
         <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN || currentCheck?.available === false}>Continue</button>

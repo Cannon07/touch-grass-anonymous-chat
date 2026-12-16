@@ -11,7 +11,7 @@ function FallbackProfile({ onMe }: { onMe: (me: Me) => void }) {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [about, setAbout] = useState("");
-  const [searchable, setSearchable] = useState(true);
+  const [searchable, setSearchable] = useState(false);
   const { busy, error, run } = useAction();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -34,7 +34,7 @@ function FallbackProfile({ onMe }: { onMe: (me: Me) => void }) {
       </label>
       <label className="check">
         <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
-        Let friends find me by name or phone number
+        <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in You.</small></span>
       </label>
       <Problem text={error} />
       <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN}>Save profile</button>

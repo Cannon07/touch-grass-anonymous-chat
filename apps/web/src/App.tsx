@@ -4,6 +4,7 @@ import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
 import { detectCitySilently } from "./location.ts";
+import { ChatIcon, CompassIcon, LogoMark, SearchIcon, UserIcon } from "./Identity.tsx";
 import { Nearby } from "./Nearby.tsx";
 import { Search, ToLinkDialog } from "./Search.tsx";
 import { Age, NameSetup, Refused, SignIn } from "./SignUp.tsx";
@@ -85,7 +86,7 @@ export function App() {
   useEffect(() => { document.title = unread ? `(${unread}) Touch Grass` : "Touch Grass"; }, [unread]);
 
   function screen() {
-    if (session.state === "loading") return null;
+    if (session.state === "loading") return <main className="empty placeholder"><LogoMark size={56} /><p>Loading…</p></main>;
     if (session.state === "out") return <SignIn onDone={loadMe} />;
     if (session.state === "failed") {
       return <main className="empty"><p className="problem" role="alert">{session.why}</p><button className="main" onClick={loadMe}>Try again</button></main>;
@@ -99,7 +100,12 @@ export function App() {
     const toLinkId = tab === "to" ? subId : null;
     const chat = chatId ? chats?.find((c) => c.id === chatId) : undefined;
     const goToChat = (id: string) => { loadChats(); location.hash = `/chats/${id}`; };
-    const tabs = [["nearby", "Nearby"], ["search", "Search"], ["chats", "Chats"], ["you", "You"]] as const;
+    const tabs = [
+      ["nearby", "Nearby", <CompassIcon key="nearby" />],
+      ["search", "Search", <SearchIcon key="search" />],
+      ["chats", "Chats", <ChatIcon key="chats" />],
+      ["you", "You", <UserIcon key="you" />],
+    ] as const;
     return (
       <main className={chatId ? "app in-chat" : "app"}>
         <div className="side">
@@ -108,9 +114,10 @@ export function App() {
             : tab === "search" ? <Search linkId={me.linkId} goToChat={goToChat} />
             : <Nearby me={me} onMe={setMe} refresh={refresh} goToChat={goToChat} />}
           <nav aria-label="Main">
-            {tabs.map(([key, label]) => (
+            {tabs.map(([key, label, icon]) => (
               <a key={key} href={`#/${key}`} aria-current={tab === key ? "page" : undefined}>
-                {label}{key === "chats" && unread > 0 && <b className="badge" aria-label={`${unread} unread`}>{unread}</b>}
+                {icon}
+                <span className="nav-label">{label}{key === "chats" && unread > 0 && <b className="badge" aria-label={`${unread} unread`}>{unread}</b>}</span>
               </a>
             ))}
           </nav>
@@ -118,7 +125,15 @@ export function App() {
         <div className="detail">
           {chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
             : chatId && chats ? <div className="empty"><p>This chat is no longer available.</p><a className="second" href="#/chats">Back to chats</a></div>
-            : <div className="empty placeholder"><p>Pick a chat to read it here.</p></div>}
+            : (
+              <div className="empty placeholder">
+                <LogoMark size={56} />
+                <strong>{tab === "chats" ? "Your chats will appear here" : "Anonymous first. Reveal when ready."}</strong>
+                <p>{tab === "chats"
+                  ? "Pick a chat to read it here."
+                  : "Pick someone to write to — they see a made-up name until you choose to tell them who you are."}</p>
+              </div>
+            )}
         </div>
         {toLinkId && <ToLinkDialog linkId={toLinkId} goToChat={goToChat} onClose={() => { location.hash = "/nearby"; }} />}
       </main>

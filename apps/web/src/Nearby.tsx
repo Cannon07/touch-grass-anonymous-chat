@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { STATUS_MAX, type Me, type Nearby as NearbyList, type NearbyPerson } from "@touch-grass/shared";
 import { api, explain } from "./api.ts";
 import { Face } from "./Face.tsx";
-import { Grass, Meadow } from "./Grass.tsx";
+import { AnonymousAvatar } from "./Identity.tsx";
 import { Problem, useAction } from "./ui.tsx";
 import { Write } from "./Write.tsx";
 
@@ -20,7 +20,7 @@ function Status({ me, onMe }: { me: Ready; onMe: (me: Me) => void }) {
   if (!editing) {
     return (
       <div className="my-status">
-        {me.profile.state === "verified" ? <Face person={me.profile} size={40} /> : <Grass name={me.username} size={40} />}
+        {me.profile.state === "verified" ? <Face person={me.profile} size={40} /> : <AnonymousAvatar name={me.username} size={40} />}
         <div>
           <strong>{displayName}</strong>
           <span>{me.status ?? "Say what you're up to, so people have a reason to write"}</span>
@@ -75,17 +75,17 @@ export function Nearby({ me, onMe, refresh, goToChat }: {
     };
   }, [me.city, refresh, again]);
 
-  const meadowNames = list?.enough && list.people.length > 0 ? list.people.map((p) => p.name) : [me.username];
 
   return (
     <section className="pane nearby">
-      <div className="sky">
+      <div className="pane-head">
         {list?.enough && list.scope === "city" && <h1>{list.total} {list.total === 1 ? "person" : "people"} in {list.city}</h1>}
         {list?.enough && list.scope === "anywhere" && <h1>{list.total} {list.total === 1 ? "person" : "people"} around</h1>}
         {(!list || !list.enough) && <h1>People {me.city !== "Nearby" ? `in ${me.city}` : "around"}</h1>}
-        <Meadow names={meadowNames} />
+        <p className="hint">People near you who chose to show up here. Write first, stay anonymous, reveal only if you want to.</p>
       </div>
       <Status me={me} onMe={onMe} />
+      {!list && !error && <div className="skeleton" aria-label="Loading people nearby"><span /><span /><span /></div>}
       <Problem text={error} />
       {list && !list.enough && (
         <div className="empty">
