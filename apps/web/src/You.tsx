@@ -155,7 +155,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
             </div>
             <div className="settings-point">
               <strong>How reveal works</strong>
-              <p>Reveal tells one person who you are in that chat. Swapping names reveals you both at the same moment, only if you both agree.</p>
+              <p>Reveal tells one person who you are in that chat. It only ever happens when you choose it.</p>
             </div>
             <div className="settings-point">
               <strong>Adults only</strong>
@@ -184,7 +184,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
             </div>
             <div className="settings-point">
               <strong>How it works</strong>
-              <p>Find someone nearby or by name, send the first message anonymously, and reveal when you're ready — or offer to swap names so you both come into focus at once.</p>
+              <p>Find someone nearby or by name, send the first message anonymously, and reveal yourself when you're ready.</p>
             </div>
             <div className="settings-point">
               <strong>Your number stays yours</strong>

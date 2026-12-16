@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { MESSAGE_MAX, type Chat, type Me, type Message } from "@touch-grass/shared";
 import { api, explain, subscribe } from "./api.ts";
 import { Avatar, nameOf } from "./Face.tsx";
-import { BackIcon, BanIcon, EyeIcon, EyeOffIcon, FlagIcon, LogoMark, MoreIcon, SendIcon, SwapIcon, TrashIcon } from "./Identity.tsx";
+import { BackIcon, BanIcon, EyeIcon, EyeOffIcon, FlagIcon, LogoMark, MoreIcon, SendIcon, TrashIcon } from "./Identity.tsx";
 import { Reveal, type RevealStep } from "./Reveal.tsx";
 import { Dialog, Problem, Safety, useAction, useToast, when } from "./ui.tsx";
 
@@ -64,7 +64,6 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
   const [text, setText] = useState("");
   const [doing, setDoing] = useState<"report" | "block" | "delete" | RevealStep | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [notNow, setNotNow] = useState(false);
   const { busy, error, run } = useAction();
   const end = useRef<HTMLDivElement>(null);
   const menuWrap = useRef<HTMLSpanElement>(null);
@@ -151,18 +150,10 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
           {menuOpen && (
             <>
               <span className="chat-menu" role="menu" aria-label={`Options for ${name}`}>
-                {chat.offer === "theirs" && (
-                  <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("swap"); }}>
-                    <SwapIcon /> Accept their offer to swap names
-                  </button>
-                )}
                 {state === "open" && !chat.youAreKnown && (
                   <>
                     <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("reveal"); }}>
                       <EyeIcon /> Reveal yourself
-                    </button>
-                    <button role="menuitem" onClick={() => { setMenuOpen(false); setDoing("offer"); }}>
-                      <SwapIcon /> Offer to swap names
                     </button>
                   </>
                 )}
@@ -194,7 +185,6 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
             <p>You're anonymous as <strong>{chat.youAre}</strong>.{state === "sent" ? " You can reveal yourself if they accept." : ` ${name} doesn't know it's you yet.`}</p>
             {state === "open" && (
               <span className="row">
-                {chat.canOffer && <button className="second small" onClick={() => setDoing("offer")}>Offer to swap names</button>}
                 <button className="main small reveal-btn" onClick={() => setDoing("reveal")}>Reveal</button>
               </span>
             )}
@@ -205,7 +195,6 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
         <div className="identity-bar">
           <EyeOffIcon />
           <p><strong>{chat.username}</strong> is still anonymous to you.</p>
-          {chat.canOffer && <button className="second small" onClick={() => setDoing("offer")}>Offer to swap names</button>}
         </div>
       )}
       <div className="messages" role="log">
@@ -224,21 +213,6 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
       </div>
       <footer>
         <Problem text={error} />
-        {chat.offer === "theirs" && !notNow && (
-          <div className="offer">
-            <p>{name} is offering to swap names. You'd both see who the other is.</p>
-            <div className="row">
-              <button className="main small" onClick={() => setDoing("swap")}>Swap names</button>
-              <button className="quiet" onClick={() => setNotNow(true)}>Not now</button>
-            </div>
-          </div>
-        )}
-        {chat.offer === "mine" && (
-          <div className="offer">
-            <p>You offered to swap names. Nothing shows unless {name} accepts.</p>
-            <button className="quiet" disabled={busy} onClick={() => run(async () => { await api.withdrawOffer(id); reload(); })}>Withdraw offer</button>
-          </div>
-        )}
         {state === "open" && (
           <form onSubmit={send}>
             <textarea aria-label={`Message ${name}`} placeholder="Write a message" rows={1} maxLength={MESSAGE_MAX} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
@@ -272,7 +246,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
           })}>Delete for both of us</button>
         </Dialog>
       )}
-      {(doing === "reveal" || doing === "offer" || doing === "swap") && (
+      {doing === "reveal" && (
         <Reveal step={doing} chat={chat} me={me} onClose={() => setDoing(null)} onDone={reload} />
       )}
       {(doing === "report" || doing === "block") && (

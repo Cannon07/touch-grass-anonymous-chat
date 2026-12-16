@@ -277,4 +277,3 @@ const menuIcon = (paths: ReactNode) => ({ size = 20 }: { size?: number }) => (
 export const FlagIcon = menuIcon(<><path d="M5 21V4" /><path d="M5 4h13l-2.5 4L18 12H5" /></>);
 export const BanIcon = menuIcon(<><circle cx="12" cy="12" r="9" /><path d="m5.5 5.5 13 13" /></>);
 export const TrashIcon = menuIcon(<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>);
-export const SwapIcon = menuIcon(<><path d="M4 7h13M13 3l4 4-4 4" /><path d="M20 17H7M11 13l-4 4 4 4" /></>);

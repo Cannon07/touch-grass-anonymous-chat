@@ -43,7 +43,7 @@ export function Dev() {
           </button>
         ))}
       </div>
-      <p>Alice has a chat in every state — open one and try the ⋮ menu, reveal, and swap. Ben is chatting with Alice; Chloe is waiting on a name check.</p>
+      <p>Alice has a chat in every state — open one and try the ⋮ menu and reveal. Ben is chatting with Alice; Chloe is waiting on a name check.</p>
       <div>
         <button disabled={busy} onClick={() => run(async () => setCode((await api.dev.code()).code ?? "none sent yet"))}>Show last login code</button>
         {code && <output>{code}</output>}

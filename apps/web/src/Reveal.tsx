@@ -5,10 +5,10 @@ import { AnonymousAvatar } from "./Identity.tsx";
 import { Dialog, Problem, useAction, useToast } from "./ui.tsx";
 
 type Ready = Extract<Me, { stage: "ready" }>;
-export type RevealStep = "reveal" | "offer" | "swap";
+export type RevealStep = "reveal";
 
-/** Confirms a reveal, an offer to swap, or accepting one. All of them can end with your name being seen. */
-export function Reveal({ step, chat, me, onClose, onDone }: { step: RevealStep; chat: Chat; me: Ready; onClose: () => void; onDone: () => void }) {
+/** Confirms a reveal: your name and photo become visible in this chat. */
+export function Reveal({ chat, me, onClose, onDone }: { step?: RevealStep; chat: Chat; me: Ready; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const { busy, error, run } = useAction();
   const name = nameOf(chat);
@@ -23,16 +23,12 @@ export function Reveal({ step, chat, me, onClose, onDone }: { step: RevealStep; 
     );
   }
   const confirm = () => run(async () => {
-    await api.chat(chat.id, step);
-    toast(step === "reveal" ? `You told ${name} who you are` : step === "swap" ? `You and ${name} swapped names` : `Offer sent to ${name}`);
+    await api.chat(chat.id, "reveal");
+    toast(`You told ${name} who you are`);
     onDone();
     onClose();
   });
-  const words = {
-    reveal: { title: `Tell ${name} who you are?`, label: "Reveal my name", first: `${name} will see your name and photo, and you won't see any more about them than you do now.` },
-    offer: { title: "Offer to swap names?", label: "Send offer", first: `If ${name} accepts, you'll both see each other's name and photo at the same moment. Until then neither of you sees anything.` },
-    swap: { title: `Swap names with ${name}?`, label: "Swap names", first: `${name} will see this, and you'll see their name and photo.` },
-  }[step];
+  const words = { title: `Tell ${name} who you are?`, label: "Reveal my name", first: `${name} will see your name and photo, and you won't see any more about them than you do now.` };
   return (
     <Dialog title={words.title} onClose={onClose}>
       <p>{words.first}</p>
@@ -47,7 +43,7 @@ export function Reveal({ step, chat, me, onClose, onDone }: { step: RevealStep; 
           <small>{profile.name}</small>
         </span>
       </div>
-      <p className="hint">This covers everything you've already said here, and it can't be undone.{step === "offer" && " You can withdraw the offer until they accept, but you can only offer once."}</p>
+      <p className="hint">This covers everything you've already said here, and it can't be undone.</p>
       <Problem text={error} />
       <button className="main reveal-btn" disabled={busy} onClick={confirm}>{words.label}</button>
       <button className="second" disabled={busy} onClick={onClose}>Not yet</button>
