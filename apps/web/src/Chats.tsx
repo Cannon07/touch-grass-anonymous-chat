@@ -133,8 +133,13 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
     });
   }
   function onKey(e: KeyboardEvent) {
-    // Enter sends with a real keyboard. On phones it adds a line, and isComposing covers IMEs.
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) {
+    // Enter sends with a real keyboard (Settings can turn that off; Ctrl/Cmd+Enter then sends).
+    // On phones Enter adds a line, and isComposing covers IMEs.
+    const enterSends = localStorage.getItem("tg-enter-send") !== "off";
+    const sendKey = enterSends
+      ? e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches
+      : e.key === "Enter" && (e.ctrlKey || e.metaKey);
+    if (sendKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       send();
     }

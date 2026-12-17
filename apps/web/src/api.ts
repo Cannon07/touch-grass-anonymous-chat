@@ -35,6 +35,7 @@ export const api = {
   requestCode: (phone: string) => post<{ signedIn: boolean }>("/login/code", { phone }),
   verifyCode: (phone: string, code: string) => post("/login/verify", { phone, code }),
   logOut: () => post("/logout"),
+  deleteAccount: () => call<void>("DELETE", "/account"),
   declareAge: (birthDate: string) => post<Me>("/me/age", { birthDate, acceptTerms: true }),
   detectCity: () => call<{ city: string | null; source: string }>("GET", "/location/detect"),
   setCity: (city: string) => call<Me>("PUT", "/me/city", { city }),

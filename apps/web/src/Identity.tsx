@@ -280,3 +280,7 @@ export const TrashIcon = menuIcon(<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"
 export const BellIcon = menuIcon(<><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 20a2.2 2.2 0 0 0 4 0" /></>);
 export const BellOffIcon = menuIcon(<><path d="M6 9a6 6 0 0 1 10.5-4M18 9c0 5 2 6 2 6H9" /><path d="M10 20a2.2 2.2 0 0 0 4 0" /><path d="m3 3 18 18" /></>);
 export const EraserIcon = menuIcon(<><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4L12 4l8 8-6.3 6.3" /><path d="M7 21h13" /><path d="m9 11 6 6" /></>);
+export const GlobeIcon = menuIcon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>);
+export const TypeIcon = menuIcon(<><path d="M5 6V4h14v2M12 4v16M9 20h6" /></>);
+export const SparklesIcon = menuIcon(<><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7Z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" /></>);
+export const DatabaseIcon = menuIcon(<><ellipse cx="12" cy="5.5" rx="8" ry="3" /><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>);

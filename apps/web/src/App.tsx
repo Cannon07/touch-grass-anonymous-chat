@@ -97,6 +97,14 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
     return () => removeEventListener("keydown", onKey);
   }, [popup]);
 
+  // Local notification for incoming messages while the tab is hidden (Settings → Notifications).
+  useEffect(() => subscribe((event) => {
+    if (event.type !== "message" || event.message.mine || !document.hidden) return;
+    if (localStorage.getItem("tg-notifications") !== "on") return;
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try { new Notification("Touch Grass", { body: "You have a new message" }); } catch { /* unsupported */ }
+  }), []);
+
   const closeSearch = () => { setQuery(""); setPopup(false); setPeople(null); };
   const go = (hash: string) => { closeSearch(); location.hash = hash; };
   const tabs = [
@@ -106,9 +114,10 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
     ["settings", "Settings", <GearIcon key="settings" />],
   ] as const;
   const displayName = me.profile.state === "verified" ? me.profile.name : me.username;
+  const settingsOpen = tab === "settings" || tab === "you";
 
   return (
-    <main className={chatId ? "app in-chat" : "app"} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
+    <main className={`app${chatId ? " in-chat" : ""}${settingsOpen ? " settings-open" : ""}`} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
       <nav className="dock" aria-label="Main menu">
         <button type="button" className="dock-item dock-profile" aria-label={`${displayName} — Settings`}
           onClick={() => go("/settings")}>
@@ -195,7 +204,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           </>
         )}
 
-        {tab === "settings" || tab === "you" ? <Settings me={me} onMe={onMe} onLogOut={onLogOut} />
+        {settingsOpen ? <ChatList chats={chats} currentId={chatId} />
           : tab === "search" ? <Search linkId={me.linkId} goToChat={goToChat} />
           : tab === "nearby" || tab === "to" ? <Nearby me={me} onMe={onMe} refresh={refresh} goToChat={goToChat} />
           : <ChatList chats={chats} currentId={chatId} />}
@@ -211,7 +220,8 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           if (e.key === "ArrowRight") setSideWidth((w) => Math.min(520, w + 16));
         }} />
       <div className="detail">
-        {chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
+        {settingsOpen ? <Settings me={me} onMe={onMe} onLogOut={onLogOut} />
+          : chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
           : chatId && chats ? <div className="empty"><p>This chat is no longer available.</p><a className="second" href="#/chats">Back to chats</a></div>
           : (
             <div className="empty placeholder">

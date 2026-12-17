@@ -1094,3 +1094,44 @@ dialog { border-radius: 1.35rem 1.35rem 0 0; }
   body:has(.resize-handle.active) { cursor: col-resize; user-select: none; }
 }
 @media (max-width: 55.99rem) { .resize-handle { display: none; } }
+
+/* Settings lives in the detail window; chat list stays in the sidebar */
+.detail .settings {
+  height: 100%; overflow-y: auto; scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+  padding: 1.1rem max(1rem, calc((100% - 44rem) / 2)) 3rem;
+}
+.detail .settings .settings-card,
+.detail .settings .settings-profile { margin-left: 0; margin-right: 0; }
+.detail .settings .settings-head { padding-left: 0.35rem; padding-right: 0.35rem; }
+.detail .settings .pane-head { padding-left: 0.35rem; padding-right: 0.35rem; }
+.detail .settings .settings-signout { width: 100%; margin-left: 0; margin-right: 0; }
+.settings-pane-head { display: flex; align-items: center; gap: 0.6rem; }
+.settings-back { display: none; }
+.settings-delete { margin-top: 0.8rem; color: var(--danger); }
+.settings-delete:hover { background: var(--danger-soft); }
+.settings-select {
+  flex: none; max-width: 11rem; padding: 0.5rem 0.7rem; border-radius: 0.75rem;
+  border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink);
+  font: inherit; font-size: 0.92rem; cursor: pointer;
+}
+.segmented {
+  flex: none; display: flex; gap: 0.2rem; padding: 0.2rem;
+  border-radius: 999px; background: var(--surface-3); border: 1px solid var(--line);
+}
+.segmented-item {
+  min-width: 2.3rem; padding: 0.34rem 0.6rem; border-radius: 999px;
+  color: var(--ink-2); font-weight: 650; font-size: 0.85rem;
+}
+.segmented-item:hover { color: var(--ink); }
+.segmented-item.active { background: var(--ink); color: var(--bg); }
+.message p { font-size: var(--msg-size, 0.97rem); }
+html.reduce-animations *, html.reduce-animations *::before, html.reduce-animations *::after {
+  animation: none !important; transition: none !important;
+}
+@media (max-width: 55.99rem) {
+  .settings-open .side, .settings-open .dock { display: none; }
+  .settings-open .detail { display: block; }
+  .settings-back { display: grid; }
+  .detail .settings { padding-top: calc(0.8rem + env(safe-area-inset-top)); }
+}

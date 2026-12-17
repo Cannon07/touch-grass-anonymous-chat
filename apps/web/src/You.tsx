@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
 import type { Me } from "@touch-grass/shared";
 import {
-  AnonymousAvatar, ChevronIcon, EyeOffIcon, LinkIcon, LogoMark, LogoutIcon, MoonIcon, ShieldIcon, UserIcon,
+  AnonymousAvatar, BackIcon, BellIcon, ChatIcon, ChevronIcon, DatabaseIcon, EyeOffIcon, GlobeIcon,
+  LinkIcon, LogoMark, LogoutIcon, MoonIcon, ShieldIcon, SparklesIcon, TrashIcon, TypeIcon, UserIcon,
 } from "./Identity.tsx";
+import { api, explain } from "./api.ts";
 import { PrivacyToggles, ProfilePhotoEditor, RealName } from "./RealName.tsx";
 import { Dialog, useToast } from "./ui.tsx";
 
@@ -35,6 +37,69 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
     else document.documentElement.dataset.theme = "light";
     localStorage.setItem("tg-theme", nextDark ? "dark" : "light");
   };
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState(() => localStorage.getItem("tg-notifications") === "on");
+  const [language, setLanguage] = useState(() => localStorage.getItem("tg-language") ?? "en");
+  const [enterSend, setEnterSend] = useState(() => localStorage.getItem("tg-enter-send") !== "off");
+  const [textSize, setTextSize] = useState(() => localStorage.getItem("tg-text-size") ?? "medium");
+  const [animations, setAnimations] = useState(() => localStorage.getItem("tg-animations") !== "off");
+
+  const toggleNotifications = async (on: boolean) => {
+    if (on && "Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission().catch(() => "denied");
+    }
+    setNotifications(on);
+    localStorage.setItem("tg-notifications", on ? "on" : "off");
+    if (on && (!("Notification" in window) || Notification.permission !== "granted")) {
+      toast("Notifications are blocked in your browser settings");
+    }
+  };
+  const notificationNote = !("Notification" in window)
+    ? "This browser doesn't support notifications."
+    : Notification.permission === "denied"
+      ? "Blocked in your browser settings — allow notifications for this site to use this."
+      : "A quiet heads-up on this device when a message arrives and the tab is hidden. No message text is shown.";
+  const changeLanguage = (code: string) => {
+    setLanguage(code);
+    localStorage.setItem("tg-language", code);
+    document.documentElement.lang = code;
+  };
+  const changeTextSize = (size: string) => {
+    setTextSize(size);
+    localStorage.setItem("tg-text-size", size);
+    const sizes: Record<string, string> = { small: "0.9rem", medium: "0.97rem", large: "1.06rem" };
+    document.documentElement.style.setProperty("--msg-size", sizes[size] ?? "0.97rem");
+  };
+  const toggleAnimations = (on: boolean) => {
+    setAnimations(on);
+    localStorage.setItem("tg-animations", on ? "on" : "off");
+    document.documentElement.classList.toggle("reduce-animations", !on);
+  };
+  const clearLocalData = () => {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("tg-")) localStorage.removeItem(key);
+    }
+    location.reload();
+  };
+  const deleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.deleteAccount();
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith("tg-")) localStorage.removeItem(key);
+      }
+      location.hash = "";
+      location.reload();
+    } catch (e) {
+      setDeleting(false);
+      setDeleteError(explain(e));
+    }
+  };
+
   const shareUrl = `${location.origin}/#/to/${me.linkId}`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const verified = me.profile.state === "verified" ? me.profile : null;
@@ -62,7 +127,9 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
 
   return (
     <section className="pane settings">
-      <div className="pane-head">
+      <div className="pane-head settings-pane-head">
+        <button type="button" className="icon-btn settings-back" aria-label="Back to chats"
+          onClick={() => { location.hash = "/chats"; }}><BackIcon /></button>
         <h1>Settings</h1>
       </div>
 
@@ -93,6 +160,19 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
             {canShare && <button type="button" className="second small" onClick={() => void shareLink()}>Share</button>}
           </div>
         </div>
+      </div>
+
+      <h2 className="settings-head">Notifications</h2>
+      <div className="settings-card">
+        <label className="settings-row theme-row">
+          <span className="settings-chip" aria-hidden="true"><BellIcon /></span>
+          <span className="settings-row-text">
+            <span>New message notifications</span>
+            <small>{notificationNote}</small>
+          </span>
+          <input type="checkbox" role="switch" className="theme-switch" checked={notifications}
+            aria-label="New message notifications" onChange={(e) => void toggleNotifications(e.target.checked)} />
+        </label>
       </div>
 
       <h2 className="settings-head">Privacy</h2>
@@ -134,6 +214,78 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
           <input type="checkbox" role="switch" className="theme-switch" checked={dark}
             aria-label="Dark theme" onChange={(e) => toggleTheme(e.target.checked)} />
         </label>
+      </div>
+
+      <h2 className="settings-head">Chat settings</h2>
+      <div className="settings-card">
+        <label className="settings-row theme-row">
+          <span className="settings-chip" aria-hidden="true"><ChatIcon /></span>
+          <span className="settings-row-text">
+            <span>Enter to send</span>
+            <small>{enterSend ? "Enter sends, Shift+Enter adds a line." : "Enter adds a line, Ctrl+Enter sends."}</small>
+          </span>
+          <input type="checkbox" role="switch" className="theme-switch" checked={enterSend}
+            aria-label="Enter to send"
+            onChange={(e) => { setEnterSend(e.target.checked); localStorage.setItem("tg-enter-send", e.target.checked ? "on" : "off"); }} />
+        </label>
+        <div className="settings-row">
+          <span className="settings-chip" aria-hidden="true"><TypeIcon /></span>
+          <span className="settings-row-text">
+            <span>Message text size</span>
+            <small>How big messages look in chats.</small>
+          </span>
+          <span className="segmented" role="group" aria-label="Message text size">
+            {(["small", "medium", "large"] as const).map((size) => (
+              <button key={size} type="button" aria-pressed={textSize === size}
+                className={textSize === size ? "segmented-item active" : "segmented-item"}
+                onClick={() => changeTextSize(size)}>
+                {size === "small" ? "S" : size === "medium" ? "M" : "L"}
+              </button>
+            ))}
+          </span>
+        </div>
+        <label className="settings-row theme-row">
+          <span className="settings-chip" aria-hidden="true"><SparklesIcon /></span>
+          <span className="settings-row-text">
+            <span>Animations</span>
+            <small>Menu, dock and reveal motion. Off is calmer and faster.</small>
+          </span>
+          <input type="checkbox" role="switch" className="theme-switch" checked={animations}
+            aria-label="Animations" onChange={(e) => toggleAnimations(e.target.checked)} />
+        </label>
+      </div>
+
+      <h2 className="settings-head">Language</h2>
+      <div className="settings-card">
+        <label className="settings-row theme-row">
+          <span className="settings-chip" aria-hidden="true"><GlobeIcon /></span>
+          <span className="settings-row-text">
+            <span>Interface language</span>
+            <small>Translations are rolling out — the interface stays in English for now, and your choice is saved.</small>
+          </span>
+          <select className="settings-select" value={language} aria-label="Interface language"
+            onChange={(e) => changeLanguage(e.target.value)}>
+            <option value="en">English</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="mr">मराठी (Marathi)</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="de">Deutsch</option>
+            <option value="ja">日本語</option>
+          </select>
+        </label>
+      </div>
+
+      <h2 className="settings-head">Data &amp; storage</h2>
+      <div className="settings-card">
+        <div className="settings-row">
+          <span className="settings-chip" aria-hidden="true"><DatabaseIcon /></span>
+          <span className="settings-row-text">
+            <span>Local data</span>
+            <small>Theme, language, muted chats, cleared history and panel size saved on this device.</small>
+          </span>
+          <button type="button" className="second small" onClick={() => setConfirmClear(true)}>Clear</button>
+        </div>
       </div>
 
       <h2 className="settings-head">Safety &amp; help</h2>
@@ -198,6 +350,30 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
         <span className="settings-chip danger" aria-hidden="true"><LogoutIcon /></span>
         <span>Sign out</span>
       </button>
+
+      <button type="button" className="settings-signout settings-delete" onClick={() => setConfirmDelete(true)}>
+        <span className="settings-chip danger" aria-hidden="true"><TrashIcon /></span>
+        <span>Delete account</span>
+      </button>
+
+      {confirmClear && (
+        <Dialog title="Clear local data?" onClose={() => setConfirmClear(false)}>
+          <p>This resets theme, language, muted chats, cleared history and other preferences on this device. Your account and chats are not affected.</p>
+          <button className="danger" onClick={clearLocalData}>Clear local data</button>
+          <button className="second" onClick={() => setConfirmClear(false)}>Keep my settings</button>
+        </Dialog>
+      )}
+
+      {confirmDelete && (
+        <Dialog title="Delete your account?" onClose={() => { if (!deleting) setConfirmDelete(false); }}>
+          <p>This permanently deletes your profile, your anonymous link, and every chat and message — for the other person too. It can't be undone, and signing in again would start a brand-new account.</p>
+          {deleteError && <p className="problem" role="alert">{deleteError}</p>}
+          <button className="danger" disabled={deleting} onClick={() => void deleteAccount()}>
+            {deleting ? "Deleting…" : "Delete my account"}
+          </button>
+          <button className="second" disabled={deleting} onClick={() => setConfirmDelete(false)}>Keep my account</button>
+        </Dialog>
+      )}
 
       {confirmOut && (
         <Dialog title="Sign out?" onClose={() => setConfirmOut(false)}>
