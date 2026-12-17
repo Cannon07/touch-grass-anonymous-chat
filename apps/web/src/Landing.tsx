@@ -190,6 +190,34 @@ const FAQS: Array<[string, string]> = [
    "Report or block them from the chat's options. They aren't told, blocking cuts them off, and a reported chat is the only kind we open. Touch Grass is adults only, 18+."],
 ];
 
+/** FAQ accordion with animated height (grid-rows trick) + rotating chevron. */
+function Faq() {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <div className="faq">
+      {FAQS.map(([q, a], i) => {
+        const isOpen = open === i;
+        return (
+          <div key={q} className={isOpen ? "faq-item open" : "faq-item"}>
+            <button
+              type="button"
+              className="faq-q"
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? null : i)}
+            >
+              <span>{q}</span>
+              <span className="faq-chevron" aria-hidden="true"><ChevronIcon /></span>
+            </button>
+            <div className="faq-a" aria-hidden={!isOpen}>
+              <div className="faq-a-inner"><p>{a}</p></div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The landing page: hero with interactive demo + sign-in, then the scroll story. */
 export function Landing({ children }: { children: ReactNode }) {
   const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
@@ -351,17 +379,7 @@ export function Landing({ children }: { children: ReactNode }) {
           <h2>Before you ask anonymously.</h2>
         </Reveal>
         <Reveal>
-          <div className="faq">
-            {FAQS.map(([q, a]) => (
-              <details key={q} className="faq-item">
-                <summary>
-                  <span>{q}</span>
-                  <span className="faq-chevron" aria-hidden="true"><ChevronIcon /></span>
-                </summary>
-                <p>{a}</p>
-              </details>
-            ))}
-          </div>
+          <Faq />
         </Reveal>
       </section>
 
