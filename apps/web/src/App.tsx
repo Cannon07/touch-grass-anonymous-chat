@@ -46,6 +46,30 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   const [searching, setSearching] = useState(false);
   const [chosen, setChosen] = useState<SearchResult | null>(null);
   const searchTurn = useRef(0);
+  const sideRef = useRef<HTMLDivElement>(null);
+  const [sideWidth, setSideWidth] = useState(() => {
+    const saved = Number(localStorage.getItem("tg-side-width"));
+    return saved >= 280 && saved <= 520 ? saved : 352;
+  });
+  const [resizing, setResizing] = useState(false);
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sideRef.current?.getBoundingClientRect().width ?? sideWidth;
+    setResizing(true);
+    const move = (ev: PointerEvent) => {
+      const next = Math.min(520, Math.max(280, Math.round(startWidth + ev.clientX - startX)));
+      setSideWidth(next);
+    };
+    const up = () => {
+      setResizing(false);
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
+  useEffect(() => { localStorage.setItem("tg-side-width", String(sideWidth)); }, [sideWidth]);
 
   const q = query.trim().toLowerCase();
   const matchedChats = q && chats
@@ -84,7 +108,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   const displayName = me.profile.state === "verified" ? me.profile.name : me.username;
 
   return (
-    <main className={chatId ? "app in-chat" : "app"}>
+    <main className={chatId ? "app in-chat" : "app"} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
       <nav className="dock" aria-label="Main menu">
         <button type="button" className="dock-item dock-profile" aria-label={`${displayName} — Settings`}
           onClick={() => go("/settings")}>
@@ -108,7 +132,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           <span className="dock-tip" aria-hidden="true">Sign out</span>
         </button>
       </nav>
-      <div className="side">
+      <div className="side" ref={sideRef}>
         <header className="side-head">
           <div className="search-bar">
             <SearchIcon />
@@ -177,6 +201,15 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           : <ChatList chats={chats} currentId={chatId} />}
       </div>
 
+      <div className={resizing ? "resize-handle active" : "resize-handle"} role="separator" aria-orientation="vertical"
+        aria-label="Resize sidebar" aria-valuenow={sideWidth} aria-valuemin={280} aria-valuemax={520} tabIndex={0}
+        title="Drag to resize · double-click to reset"
+        onPointerDown={startResize}
+        onDoubleClick={() => setSideWidth(352)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") setSideWidth((w) => Math.max(280, w - 16));
+          if (e.key === "ArrowRight") setSideWidth((w) => Math.min(520, w + 16));
+        }} />
       <div className="detail">
         {chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
           : chatId && chats ? <div className="empty"><p>This chat is no longer available.</p><a className="second" href="#/chats">Back to chats</a></div>

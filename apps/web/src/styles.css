@@ -1073,3 +1073,24 @@ dialog { border-radius: 1.35rem 1.35rem 0 0; }
   .dock { position: fixed; z-index: 60; }
   .in-chat .dock { display: none; }
 }
+
+/* Resizable sidebar: drag the divider, hover shows the line */
+@media (min-width: 56rem) {
+  .app { grid-template-columns: 4.4rem var(--side-w, 23.5rem) 0 1fr; }
+  .resize-handle {
+    position: relative; z-index: 44; width: 0; margin: 0 -0.4rem;
+    cursor: col-resize; touch-action: none; outline: none;
+  }
+  .resize-handle::after {
+    content: ""; position: absolute; top: 12%; bottom: 12%; left: 50%;
+    width: 3px; border-radius: 999px; transform: translateX(-50%) scaleY(0.6);
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+    opacity: 0; transition: opacity 160ms ease, transform 160ms ease, background 160ms ease;
+  }
+  .resize-handle:hover::after, .resize-handle:focus-visible::after, .resize-handle.active::after {
+    opacity: 1; transform: translateX(-50%) scaleY(1);
+  }
+  .resize-handle.active::after { background: var(--reveal); }
+  body:has(.resize-handle.active) { cursor: col-resize; user-select: none; }
+}
+@media (max-width: 55.99rem) { .resize-handle { display: none; } }
