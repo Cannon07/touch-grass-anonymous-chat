@@ -47,7 +47,7 @@ export const rules = {
   searchRequestsPerDay: 5,
   searchResults: 10,
   movesPerHour: 30,
-  sessionDays: 30,
+  sessionDays: 365,
   codeMinutes: 10,
   codeAttempts: 5,
   codesPerHour: 5,

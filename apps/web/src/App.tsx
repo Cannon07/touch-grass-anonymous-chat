@@ -256,6 +256,9 @@ export function App() {
 
   const ready = session.state === "in" && session.me.stage === "ready";
   useEffect(() => {
+    if (session.state === "in") void api.ensureDeviceToken().catch(() => {});
+  }, [session.state]);
+  useEffect(() => {
     if (!ready) return;
     loadChats();
     const unsubscribe = subscribe(loadChats);

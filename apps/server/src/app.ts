@@ -79,9 +79,21 @@ export async function buildApp(sql: Sql, options: Options) {
     reply.header("cache-control", "no-store");
   });
 
-  async function who(req: FastifyRequest): Promise<string> {
-    const account = await accounts.accountForToken(sql, req.cookies[SESSION]);
+  function tokenFrom(req: FastifyRequest): string | undefined {
+    const cookie = req.cookies[SESSION];
+    if (cookie) return cookie;
+    const auth = req.headers.authorization;
+    if (auth?.startsWith("Bearer ")) return auth.slice(7).trim() || undefined;
+    return undefined;
+  }
+
+  async function who(req: FastifyRequest, reply?: FastifyReply): Promise<string> {
+    const cookie = req.cookies[SESSION];
+    const token = tokenFrom(req);
+    const account = await accounts.accountForToken(sql, token);
     if (!account) throw new UserError(401, "signed_out", "Sign in to continue.");
+    // Re-issue the HttpOnly cookie if the client authenticated via its saved device token.
+    if (!cookie && token && reply) signIn(reply, token);
     return account;
   }
   const cookieOptions = { path: "/", httpOnly: true, sameSite: "lax", secure: config.production } as const;
@@ -101,7 +113,8 @@ export async function buildApp(sql: Sql, options: Options) {
   app.post("/api/login/code", async (req, reply) => {
     const phone = accounts.normalisePhone(z.object({ phone: z.string().max(40) }).parse(req.body).phone);
     if (!config.production && (options.skipLoginCode ?? config.skipLoginCode)) {
-      return signIn(reply, await accounts.signInWithPhone(sql, phone)).send({ signedIn: true });
+      const token = await accounts.signInWithPhone(sql, phone);
+      return signIn(reply, token).send({ signedIn: true, deviceToken: token });
     }
     limitIp(req.ip);
     options.sendCode(phone, await accounts.requestCode(sql, phone));
@@ -109,11 +122,26 @@ export async function buildApp(sql: Sql, options: Options) {
   });
   app.post("/api/login/verify", async (req, reply) => {
     const body = z.object({ phone: z.string().max(40), code: z.string().trim().max(12) }).parse(req.body);
-    return signIn(reply, await accounts.verifyCode(sql, accounts.normalisePhone(body.phone), body.code)).code(204).send();
+    const token = await accounts.verifyCode(sql, accounts.normalisePhone(body.phone), body.code);
+    return signIn(reply, token).send({ deviceToken: token });
+  });
+  app.post("/api/session/device", async (req, reply) => {
+    const account = await who(req, reply);
+    const existing = tokenFrom(req);
+    if (existing) {
+      signIn(reply, existing);
+      return { deviceToken: existing };
+    }
+    const token = await accounts.createSession(sql, account);
+    signIn(reply, token);
+    return { deviceToken: token };
   });
   app.post("/api/logout", async (req, reply) => {
     const account = await who(req);
-    await accounts.endSession(sql, req.cookies[SESSION]!);
+    const cookieToken = req.cookies[SESSION];
+    const headerToken = tokenFrom(req);
+    if (cookieToken) await accounts.endSession(sql, cookieToken);
+    if (headerToken && headerToken !== cookieToken) await accounts.endSession(sql, headerToken);
     hub.disconnect(account);
     return reply.clearCookie(SESSION, cookieOptions).code(204).send();
   });
@@ -123,7 +151,7 @@ export async function buildApp(sql: Sql, options: Options) {
   app.get("/", async () => ({ ok: true }));
   app.get("/api/health", async () => ({ ok: true }));
 
-  app.get("/api/me", async (req) => accounts.getMe(sql, await who(req)));
+  app.get("/api/me", async (req, reply) => accounts.getMe(sql, await who(req, reply)));
   app.get("/api/location/detect", async (req) => {
     await who(req);
     return accounts.detectCity(req.ip, req.headers);
