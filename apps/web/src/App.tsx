@@ -85,6 +85,29 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
 
   return (
     <main className={chatId ? "app in-chat" : "app"}>
+      <nav className="dock" aria-label="Main menu">
+        <button type="button" className="dock-item dock-profile" aria-label={`${displayName} — Settings`}
+          onClick={() => go("/settings")}>
+          {me.profile.state === "verified" ? <Face person={me.profile} size={34} /> : <AnonymousAvatar name={me.username} size={34} />}
+          <span className="dock-tip" aria-hidden="true">{displayName}</span>
+        </button>
+        <span className="dock-sep" aria-hidden="true" />
+        {tabs.map(([key, label, icon]) => (
+          <button key={key} type="button" className="dock-item" aria-label={label}
+            aria-current={tab === key || (key === "nearby" && tab === "to") || (key === "settings" && tab === "you") ? "page" : undefined}
+            onClick={() => go(`/${key}`)}>
+            {icon}
+            {key === "chats" && unread > 0 && <b className="dock-badge" aria-label={`${unread} unread`}>{unread}</b>}
+            <span className="dock-tip" aria-hidden="true">{label}</span>
+          </button>
+        ))}
+        <span className="dock-sep" aria-hidden="true" />
+        <button type="button" className="dock-item dock-signout" aria-label="Sign out"
+          onClick={() => setConfirmOut(true)}>
+          <LogoutIcon />
+          <span className="dock-tip" aria-hidden="true">Sign out</span>
+        </button>
+      </nav>
       <div className="side">
         <header className="side-head">
           <div className="search-bar">
@@ -101,29 +124,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           </div>
         </header>
 
-        <nav className="dock" aria-label="Main menu">
-          <button type="button" className="dock-item dock-profile" aria-label={`${displayName} — Settings`}
-            onClick={() => go("/settings")}>
-            {me.profile.state === "verified" ? <Face person={me.profile} size={34} /> : <AnonymousAvatar name={me.username} size={34} />}
-            <span className="dock-tip" aria-hidden="true">{displayName}</span>
-          </button>
-          <span className="dock-sep" aria-hidden="true" />
-          {tabs.map(([key, label, icon]) => (
-            <button key={key} type="button" className="dock-item" aria-label={label}
-              aria-current={tab === key || (key === "nearby" && tab === "to") || (key === "settings" && tab === "you") ? "page" : undefined}
-              onClick={() => go(`/${key}`)}>
-              {icon}
-              {key === "chats" && unread > 0 && <b className="dock-badge" aria-label={`${unread} unread`}>{unread}</b>}
-              <span className="dock-tip" aria-hidden="true">{label}</span>
-            </button>
-          ))}
-          <span className="dock-sep" aria-hidden="true" />
-          <button type="button" className="dock-item dock-signout" aria-label="Sign out"
-            onClick={() => setConfirmOut(true)}>
-            <LogoutIcon />
-            <span className="dock-tip" aria-hidden="true">Sign out</span>
-          </button>
-        </nav>
 
         {popup && q && (
           <>

@@ -1053,3 +1053,23 @@ dialog { border-radius: 1.35rem 1.35rem 0 0; }
   .dock-item:hover .dock-tip, .dock-item:focus-visible .dock-tip { transform: translateX(-50%) translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) { .dock { animation: none; } }
+
+/* Dock gets its own gutter; the chat list keeps its full width */
+.pane { padding-left: 0; }
+.search-popup { left: 0.7rem; }
+@media (min-width: 56rem) {
+  .app { grid-template-columns: 4.4rem 23.5rem 1fr; }
+  .dock {
+    position: relative; left: auto; top: auto;
+    align-self: center; justify-self: center;
+    transform: none; animation: dock-in-rail 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+  }
+  @keyframes dock-in-rail {
+    from { opacity: 0; transform: translateX(-0.7rem) scale(0.92); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+  }
+}
+@media (max-width: 55.99rem) {
+  .dock { position: fixed; z-index: 60; }
+  .in-chat .dock { display: none; }
+}
