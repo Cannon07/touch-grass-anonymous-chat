@@ -63,7 +63,19 @@ export function SignIn({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [resent, setResent] = useState(false);
+  const [inviteSender, setInviteSender] = useState<string | null>(null);
   const { busy, error, run } = useAction();
+
+  useEffect(() => {
+    const match = /^#\/i\/([^/]+)$/.exec(location.hash);
+    if (!match?.[1]) return;
+    let active = true;
+    api.previewInvite(match[1]).then(
+      (res) => { if (active && res.exists && !res.claimed && res.senderName) setInviteSender(res.senderName); },
+      () => {},
+    );
+    return () => { active = false; };
+  }, []);
 
   // The card shows +91; a number typed with its own country code is used as-is.
   const fullPhone = phone.trim().startsWith("+") ? phone.trim() : `+91${phone.replace(/[^0-9]/g, "")}`;
@@ -79,6 +91,11 @@ export function SignIn({ onDone }: { onDone: () => void }) {
     return (
       <Landing>
         <h2>Welcome</h2>
+        {inviteSender && (
+          <p className="invite-banner">
+            <strong>{inviteSender}</strong> left an anonymous first message for you. Sign in to read it and reply.
+          </p>
+        )}
         <p className="hint">We'll text you a code. Your number is never shown to anyone.</p>
         <form onSubmit={submit}>
           <label className="phone-field">

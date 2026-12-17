@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { REAL_NAME_MAX, type DistanceBand, type SearchResult, type SearchResults } from "@touch-grass/shared";
+import { OPENING_MAX, REAL_NAME_MAX, type DistanceBand, type SearchResult, type SearchResults } from "@touch-grass/shared";
 import { api, explain } from "./api.ts";
 import { Face } from "./Face.tsx";
 import { EyeOffIcon, LinkIcon } from "./Identity.tsx";
@@ -18,18 +18,39 @@ type NavigatorWithContacts = Navigator & {
   };
 };
 
+interface UnmatchedContact {
+  name: string;
+  phone: string;
+}
+
+function normalisePhoneDraft(raw: string): string {
+  const cleaned = raw.trim().replace(/[\s().-]/g, "");
+  if (!cleaned) return "";
+  return cleaned.startsWith("+") ? cleaned : `+91${cleaned.replace(/[^0-9]/g, "")}`;
+}
+
 export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: string) => void }) {
   const toast = useToast();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [found, setFound] = useState<{ for: string; results: SearchResults } | null>(null);
-  const [contactMatches, setContactMatches] = useState<{ checked: boolean; source: "picker" | "number"; people: SearchResult[] } | null>(null);
+  const [contactMatches, setContactMatches] = useState<{
+    checked: boolean;
+    source: "picker" | "number";
+    lookedUpPhone?: string;
+    unmatched: UnmatchedContact[];
+    people: SearchResult[];
+  } | null>(null);
   const [chosen, setChosen] = useState<SearchResult | null>(null);
+  const [inviteTarget, setInviteTarget] = useState<UnmatchedContact | null>(null);
+  const [inviteText, setInviteText] = useState("");
+  const [invited, setInvited] = useState<{ target: UnmatchedContact; token: string; senderName: string } | null>(null);
   const { busy, error, run } = useAction();
 
   const nav = typeof navigator !== "undefined" ? (navigator as NavigatorWithContacts) : null;
   const supportsPicker = Boolean(nav?.contacts && typeof nav.contacts.select === "function");
   const shareUrl = `${location.origin}/#/to/${linkId}`;
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   const copyInvite = async () => {
     try {
@@ -53,22 +74,69 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
       if (err instanceof DOMException && err.name === "AbortError") return;
       throw err;
     }
-    const phones = [...new Set(entries.flatMap((c) => c.tel ?? []).map((p) => p.trim()).filter(Boolean))].slice(0, 100);
+    const picked: UnmatchedContact[] = [];
+    const seenPhones = new Set<string>();
+    for (const c of entries) {
+      const label = c.name?.[0]?.trim() || "Contact";
+      for (const rawTel of c.tel ?? []) {
+        const clean = normalisePhoneDraft(rawTel);
+        if (clean && !seenPhones.has(clean)) {
+          seenPhones.add(clean);
+          picked.push({ name: label, phone: clean });
+        }
+      }
+    }
+    const phones = picked.map((p) => p.phone).slice(0, 100);
     if (phones.length === 0) {
-      setContactMatches({ checked: true, source: "picker", people: [] });
+      setContactMatches({ checked: true, source: "picker", unmatched: [], people: [] });
       return;
     }
     const { people } = await api.matchContacts(phones);
-    setContactMatches({ checked: true, source: "picker", people });
+    setContactMatches({
+      checked: true,
+      source: "picker",
+      unmatched: people.length === 0 ? picked.slice(0, 20) : [],
+      people,
+    });
     if (people.length === 1) setChosen(people[0]!);
   });
 
   const submitPhone = (e: FormEvent) => {
     e.preventDefault();
+    const target = normalisePhoneDraft(phone);
     void run(async () => {
-      const { people } = await api.matchContacts([phone]);
-      setContactMatches({ checked: true, source: "number", people });
-      if (people.length === 1) setChosen(people[0]!);
+      const { people } = await api.matchContacts([target]);
+      setContactMatches({
+        checked: true,
+        source: "number",
+        lookedUpPhone: target,
+        unmatched: people.length === 0 ? [{ name: target, phone: target }] : [],
+        people,
+      });
+      if (people.length === 1) {
+        setChosen(people[0]!);
+      } else if (people.length === 0) {
+        setInviteTarget({ name: target, phone: target });
+        setInviteText("");
+        setInvited(null);
+      }
+    });
+  };
+
+  const sendInvite = (e: FormEvent) => {
+    e.preventDefault();
+    if (!inviteTarget) return;
+    void run(async () => {
+      const res = await api.invitePhone(inviteTarget.phone, inviteText.trim());
+      if (res.status === "opened") {
+        setInviteTarget(null);
+        setInvited(null);
+        goToChat(res.chatId);
+        return;
+      }
+      setInvited({ target: inviteTarget, token: res.token, senderName: res.senderName });
+      setInviteTarget(null);
+      setInviteText("");
     });
   };
 
@@ -81,6 +149,12 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
       ...m, people: m.people.flatMap((p) => (p.id === id ? (change(p) ?? []) : p)),
     });
   };
+
+  const inviteUrl = invited ? `${location.origin}/#/i/${invited.token}` : "";
+  const inviteMessage = invited
+    ? `Someone wants to talk to you anonymously on Touch Grass (as ${invited.senderName}). Log in with your phone number to read their first message and reply: ${inviteUrl}`
+    : "";
+  const waDigits = invited ? invited.target.phone.replace(/[^0-9]/g, "") : "";
 
   return (
     <section className="pane search">
@@ -99,15 +173,33 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
         )}
         <form className="inline-form" onSubmit={submitPhone}>
           <label className="field">
-            {supportsPicker ? "Or enter a phone number" : "Phone number, with country code"}
+            {supportsPicker ? "Or enter a phone number (with country code)" : "Phone number, with country code"}
             <input type="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </label>
+          <Problem text={error} />
           <button className="main" disabled={busy || !phone.trim()}>Look up</button>
         </form>
         {contactMatches?.checked && contactMatches.people.length === 0 && (
           <div className="note stack">
-            <p>{contactMatches.source === "picker" ? "None of the selected contacts are on Touch Grass yet." : "Nobody with that number is on Touch Grass yet."}</p>
-            <button type="button" className="second small" onClick={() => void copyInvite()}>Copy your link to share</button>
+            <p>
+              {contactMatches.source === "picker"
+                ? "None of those contacts are on Touch Grass yet. Pick one below to write your first message and send them a WhatsApp invite."
+                : "They aren't on Touch Grass yet. Write your first anonymous message below and invite them via WhatsApp or link."}
+            </p>
+            {contactMatches.unmatched.length > 0 && (
+              <div className="unmatched-list">
+                {contactMatches.unmatched.map((u) => (
+                  <button
+                    key={u.phone}
+                    type="button"
+                    className="second small"
+                    onClick={() => { setInviteTarget(u); setInviteText(""); setInvited(null); }}
+                  >
+                    Message {u.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {contactMatches && contactMatches.people.length > 0 && (
@@ -167,6 +259,63 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
           onClose={() => setChosen(null)} goToChat={goToChat}
           onSent={(chatId) => update(chosen.id, (p) => ({ ...p, chatId }))} onBlocked={() => update(chosen.id, () => null)} />
       )}
+      {inviteTarget && (
+        <Dialog title={`Message ${inviteTarget.name}`} onClose={() => setInviteTarget(null)}>
+          <p>They're not on Touch Grass yet. Write your first message now, and it will wait for them under a made-up name until they sign in with {inviteTarget.phone}.</p>
+          <form onSubmit={sendInvite}>
+            <label className="field">
+              Your anonymous first message
+              <textarea autoFocus rows={3} maxLength={OPENING_MAX} required placeholder="Hey, wanted to ask you something..." value={inviteText} onChange={(e) => setInviteText(e.target.value)} />
+            </label>
+            <Problem text={error} />
+            <button className="main" disabled={busy || !inviteText.trim()}>Save message &amp; get invite</button>
+          </form>
+        </Dialog>
+      )}
+      {invited && (
+        <Dialog title="Message ready for them" onClose={() => setInvited(null)}>
+          <p>Your first message is waiting as <strong>{invited.senderName}</strong>. Send them this WhatsApp invite or link so they can sign in and start chatting with you:</p>
+          <code className="share-url">{inviteUrl}</code>
+          <div className="invite-actions">
+            {waDigits && (
+              <a
+                className="main"
+                href={`https://wa.me/${waDigits}?text=${encodeURIComponent(inviteMessage)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Send on WhatsApp
+              </a>
+            )}
+            <a
+              className="second"
+              href={`sms:${invited.target.phone}?body=${encodeURIComponent(inviteMessage)}`}
+            >
+              Send SMS
+            </a>
+            <button
+              type="button"
+              className="second"
+              onClick={() => void navigator.clipboard.writeText(inviteMessage).then(
+                () => toast("Invite message copied"),
+                () => toast("Copy failed. Select the link above."),
+              )}
+            >
+              Copy invite message
+            </button>
+            {canShare && (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => void navigator.share({ title: "Someone messaged you on Touch Grass", text: inviteMessage, url: inviteUrl }).catch(() => {})}
+              >
+                Share another way
+              </button>
+            )}
+          </div>
+          <p className="hint">Privacy tip: sending directly from your own WhatsApp or SMS shows them your account. Share the link from a neutral place or let them discover it when they join to stay completely anonymous.</p>
+        </Dialog>
+      )}
     </section>
   );
 }
@@ -209,6 +358,44 @@ export function ToLinkDialog({ linkId, goToChat, onClose }: { linkId: string; go
       <p>{state.error ?? (state.isSelf
         ? "Share this link with friends so anyone can send you an anonymous message."
         : "This link isn't active or couldn't be found.")}</p>
+      <button className="main" onClick={onClose}>Got it</button>
+    </Dialog>
+  );
+}
+
+export function InviteClaimDialog({ token, goToChat, onClose }: { token: string; goToChat: (id: string) => void; onClose: () => void }) {
+  const [state, setState] = useState<{ loading: true } | { loading: false; self: boolean; error?: string }>({ loading: true });
+
+  useEffect(() => {
+    let active = true;
+    api.claimInvite(token).then(
+      (res) => {
+        if (!active) return;
+        if (res.chatId) {
+          goToChat(res.chatId);
+          return;
+        }
+        setState({ loading: false, self: res.self });
+      },
+      (err) => {
+        if (active) setState({ loading: false, self: false, error: explain(err) });
+      },
+    );
+    return () => { active = false; };
+  }, [token, goToChat]);
+
+  if (state.loading) {
+    return (
+      <Dialog title="Opening your anonymous message" onClose={onClose}>
+        <p className="hint">Loading conversation…</p>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog title={state.self ? "That's your invite" : "Invite unavailable"} onClose={onClose}>
+      <p>{state.error ?? (state.self
+        ? "You wrote this invite message. Your contact will see it once they sign up."
+        : "This invite link isn't active or has already been opened.")}</p>
       <button className="main" onClick={onClose}>Got it</button>
     </Dialog>
   );

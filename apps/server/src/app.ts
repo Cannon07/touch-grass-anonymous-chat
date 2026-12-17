@@ -11,6 +11,7 @@ import type { Sql } from "./db.ts";
 import { registerDevTools } from "./dev.ts";
 import { UserError } from "./errors.ts";
 import { Hub } from "./hub.ts";
+import { Invites } from "./invites.ts";
 import { getNearby, setStatus } from "./nearby.ts";
 import { checkHandleAvailability, finishVerification, requestVerification, setPhoto, updateProfile } from "./profiles.ts";
 import { byLink, matchContacts, search } from "./search.ts";
@@ -55,6 +56,7 @@ export async function buildApp(sql: Sql, options: Options) {
   const app = Fastify({ bodyLimit: 32 * 1024, trustProxy: true });
   const hub = new Hub();
   const chats = new Chats(sql, hub);
+  const invites = new Invites(sql, hub, chats);
   await app.register(cookie);
   await app.register(websocket, { options: { maxPayload: 1024 } });
 
@@ -123,6 +125,8 @@ export async function buildApp(sql: Sql, options: Options) {
   app.post("/api/login/verify", async (req, reply) => {
     const body = z.object({ phone: z.string().max(40), code: z.string().trim().max(12) }).parse(req.body);
     const token = await accounts.verifyCode(sql, accounts.normalisePhone(body.phone), body.code);
+    const acc = await accounts.accountForToken(sql, token);
+    if (acc) await invites.claimForAccount(acc);
     return signIn(reply, token).send({ deviceToken: token });
   });
   app.post("/api/session/device", async (req, reply) => {
@@ -202,6 +206,7 @@ export async function buildApp(sql: Sql, options: Options) {
       city: z.string().max(CITY_MAX).nullable().optional(),
     }).parse(req.body);
     await accounts.completeOnboarding(sql, account, body);
+    await invites.claimForAccount(account);
     return accounts.getMe(sql, account);
   });
   app.post("/api/me/verify", async (req) => {
@@ -245,6 +250,20 @@ export async function buildApp(sql: Sql, options: Options) {
     const account = await who(req);
     const { phones } = z.object({ phones: z.array(z.string().max(40)).max(100) }).parse(req.body);
     return { people: await matchContacts(sql, account, phones) };
+  });
+  app.post("/api/contacts/invite", async (req) => {
+    const account = await who(req);
+    const body = z.object({ phone: z.string().max(40), text: text(OPENING_MAX) }).parse(req.body);
+    return invites.create(account, body.phone, body.text);
+  });
+  app.get("/api/invites/:token", async (req) => {
+    const { token } = z.object({ token: z.string().trim().min(4).max(64) }).parse(req.params);
+    return invites.preview(token);
+  });
+  app.post("/api/invites/:token/claim", async (req) => {
+    const account = await who(req);
+    const { token } = z.object({ token: z.string().trim().min(4).max(64) }).parse(req.params);
+    return invites.claimByToken(account, token);
   });
   app.get("/api/to/:id", async (req) => {
     const account = await who(req);

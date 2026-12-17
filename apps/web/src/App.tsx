@@ -7,7 +7,7 @@ import { detectCitySilently } from "./location.ts";
 import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, MenuIcon, SearchIcon } from "./Identity.tsx";
 import { Avatar, Face, nameOf } from "./Face.tsx";
 import { Nearby } from "./Nearby.tsx";
-import { Search, ToLinkDialog } from "./Search.tsx";
+import { InviteClaimDialog, Search, ToLinkDialog } from "./Search.tsx";
 import { Age, NameSetup, Refused, SignIn } from "./SignUp.tsx";
 import { Dialog, Toast } from "./ui.tsx";
 import { Write } from "./Write.tsx";
@@ -34,10 +34,10 @@ type Ready = Extract<Me, { stage: "ready" }>;
  * Everything else lives in the hamburger drawer; searching people or chats
  * happens in the popup under the search bar.
  */
-function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadChats, onMe, onLogOut, toLinkId }: {
+function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadChats, onMe, onLogOut, toLinkId, inviteToken }: {
   me: Ready; chats: Chat[] | null; tab: string; chatId: string | null; chat: Chat | undefined;
   unread: number; refresh: number; goToChat: (id: string) => void; loadChats: () => void;
-  onMe: (me: Me) => void; onLogOut: () => void; toLinkId: string | null;
+  onMe: (me: Me) => void; onLogOut: () => void; toLinkId: string | null; inviteToken: string | null;
 }) {
   const [drawer, setDrawer] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
@@ -223,6 +223,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
         />
       )}
       {toLinkId && <ToLinkDialog linkId={toLinkId} goToChat={goToChat} onClose={() => { location.hash = "/chats"; }} />}
+      {inviteToken && <InviteClaimDialog token={inviteToken} goToChat={goToChat} onClose={() => { location.hash = "/chats"; }} />}
     </main>
   );
 }
@@ -307,12 +308,13 @@ export function App() {
 
     const chatId = tab === "chats" ? subId : null;
     const toLinkId = tab === "to" ? subId : null;
+    const inviteToken = tab === "i" ? subId : null;
     const chat = chatId ? chats?.find((c) => c.id === chatId) : undefined;
     const goToChat = (id: string) => { loadChats(); location.hash = `/chats/${id}`; };
     return (
       <Shell
         me={me} chats={chats} tab={tab} chatId={chatId} chat={chat} unread={unread} refresh={refresh}
-        goToChat={goToChat} loadChats={loadChats} onMe={setMe} onLogOut={logOut} toLinkId={toLinkId}
+        goToChat={goToChat} loadChats={loadChats} onMe={setMe} onLogOut={logOut} toLinkId={toLinkId} inviteToken={inviteToken}
       />
     );
   }

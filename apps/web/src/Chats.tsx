@@ -53,6 +53,16 @@ export function ChatList({ chats, currentId }: { chats: Chat[] | null; currentId
       </>}
       {requests.length + searched.length > 0 && rest.length > 0 && <h2>Your chats</h2>}
       {rest.length > 0 && <ul className="people">{rest.map((c) => <Row key={c.id} chat={c} current={c.id === currentId} />)}</ul>}
+      {chats && chats.length > 0 && (
+        <div className="turn-sender">
+          <strong>Your turn to start one</strong>
+          <p className="hint">Got someone in mind? Message a contact or anyone nearby anonymously without showing your name.</p>
+          <div className="row">
+            <a className="main small" href="#/search">Message a contact</a>
+            <a className="second small" href="#/nearby">See who's nearby</a>
+          </div>
+        </div>
+      )}
       {chats?.length === 0 && (
         <div className="empty designed">
           <LogoMark size={48} />
@@ -213,9 +223,10 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
         )
       )}
       {state === "open" && !chat.person && chat.username && chat.youAreKnown && (
-        <div className="identity-bar">
+        <div className="identity-bar receiver-nudge">
           <EyeOffIcon />
-          <p><strong>{chat.username}</strong> is still anonymous to you.</p>
+          <p><strong>{chat.username}</strong> wrote to you anonymously. Want to message someone first?</p>
+          <a className="second small" href="#/search">Message a friend</a>
         </div>
       )}
       <div className="messages" role="log">
@@ -253,6 +264,7 @@ export function ChatView({ chat, me, reload, leave }: { chat: Chat; me: Extract<
               <button className="second" disabled={busy} onClick={() => answer("ignore")}>Ignore</button>
               <button className="quiet danger-text" onClick={() => setDoing("block")}>Block</button>
             </div>
+            <p className="hint receiver-tip">Tip: You can also start one yourself. <a href="#/search">Message a contact anonymously</a>.</p>
           </div>
         )}
       </footer>

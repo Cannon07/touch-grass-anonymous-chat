@@ -971,3 +971,11 @@ dialog { border-radius: 1.35rem 1.35rem 0 0; }
 .person .face, .person .anon-avatar { width: 60px !important; height: 60px !important; }
 .toast { font-size: 0.9rem; }
 .empty.designed { margin: 1.8rem auto; }
+.invite-banner { padding: 0.75rem 0.9rem; border-radius: 0.9rem; background: var(--anon-soft); border: 1px solid var(--border); font-size: 0.92rem; line-height: 1.45; }
+.unmatched-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.invite-actions { display: grid; gap: 0.55rem; }
+.invite-actions a { text-decoration: none; text-align: center; }
+.turn-sender { margin: 1.15rem 0.8rem 1.4rem; padding: 1rem; border-radius: 1.15rem; background: var(--surface-2); border: 1px solid var(--border); display: grid; gap: 0.55rem; }
+.receiver-nudge { justify-content: space-between; flex-wrap: wrap; gap: 0.55rem; }
+.receiver-tip { margin-top: 0.2rem; }
+.receiver-tip a { color: var(--reveal); font-weight: 600; text-decoration: underline; }
