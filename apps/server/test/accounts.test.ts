@@ -125,3 +125,17 @@ test("developer tools are absent unless turned on", async () => {
   const p = await t.join();
   assert.equal((await p.get("/api/dev/code")).statusCode, 404);
 });
+
+test("deleting an account removes the account, its chats and its session", async () => {
+  await t.crowd();
+  const a = await t.join();
+  const b = await t.join();
+  const chat = await a.open(b, "Delete this with me");
+  assert.equal((await b.chats()).some((c) => c.id === chat), true);
+
+  assert.equal((await a.call("DELETE", "/api/account")).statusCode, 204);
+  assert.equal((await a.get("/api/me")).statusCode, 401);
+  assert.equal((await b.chats()).some((c) => c.id === chat), false);
+  const rows = await t.sql`select id from identity.accounts where id = ${a.accountId}`;
+  assert.equal(rows.length, 0);
+});
