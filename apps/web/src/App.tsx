@@ -146,7 +146,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
                 </ul>
               )}
               {q.length >= 2 && !searching && people?.length === 0 && matchedChats.length === 0 && (
-                <p className="hint popup-note">No one found — they may not be on Touch Grass yet, or may have chosen not to be searchable.</p>
+                <p className="hint popup-note">No one found. They may not be on Touch Grass yet, or may have chosen not to be searchable.</p>
               )}
               {q.length >= 2 && !searching && people?.length === 0 && matchedChats.length > 0 && (
                 <p className="hint popup-note">No people found by that name.</p>
@@ -168,7 +168,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
             <div className="empty placeholder">
               <LogoMark size={56} />
               <strong>Anonymous first. Reveal when ready.</strong>
-              <p>Pick a chat, or search for someone to write to — they see a made-up name until you choose to tell them who you are.</p>
+              <p>Pick a chat, or search for someone to write to. They see a made-up name until you choose to tell them who you are.</p>
             </div>
           )}
       </div>

@@ -34,7 +34,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
   const copyInvite = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast("Your link copied — send it to invite them");
+      toast("Your link copied. Send it to invite them.");
     } catch {
       toast("Copy your link from Settings to invite them");
     }
@@ -86,7 +86,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
     <section className="pane search">
       <div className="pane-head">
         <h1>Search</h1>
-        <p className="hint">Message someone you know — they see a made-up name, not yours.</p>
+        <p className="hint">Message someone you know. They see a made-up name, not yours.</p>
       </div>
       <div className="card contact-box">
         <h2>Message a contact anonymously</h2>

@@ -16,7 +16,7 @@ function seeded(text: string): () => number {
   };
 }
 
-/* Cool, desaturated slate tones only — warmth is reserved for reveal. */
+/* Cool, desaturated slate tones only; warmth is reserved for reveal. */
 const tones = ["#7d8ea3", "#64748b", "#8fa3b8", "#5b7186", "#93a5b5", "#6e8299"];
 
 export function AnonymousAvatar({ name, size = 44 }: { name: string; size?: number }) {
@@ -61,7 +61,7 @@ export function AnonymousAvatar({ name, size = 44 }: { name: string; size?: numb
 }
 
 /**
- * The mark — an aperture resolving left to right: the left half is frosted
+ * The mark: an aperture resolving left to right: the left half is frosted
  * (halftone dots in cool slate, so it still reads as texture at 16px where a
  * blur filter would vanish), the right half is clear, and one sharp amber
  * point sits in focus. Same geometry as public/icon.svg.
@@ -168,7 +168,7 @@ export const InfoIcon = () => (
 );
 
 /**
- * Illustrated avatars for known people without a photo — ten flat designs,
+ * Illustrated avatars for known people without a photo: ten flat designs,
  * assigned deterministically from the name, so a person keeps the same one
  * everywhere and new users get one automatically. No initial letters.
  */

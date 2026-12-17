@@ -44,7 +44,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
       await navigator.clipboard.writeText(shareUrl);
       toast("Link copied");
     } catch {
-      toast("Copy failed — select and copy the link");
+      toast("Copy failed. Select and copy the link.");
     }
   };
 
@@ -129,7 +129,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
           <span className="settings-chip reveal" aria-hidden="true"><MoonIcon /></span>
           <span className="settings-row-text">
             <span>Dark theme</span>
-            <small>{dark ? "Anonymous stays frosted, reveal stays warm." : "Light theme — same frosted anonymous, warm reveal."}</small>
+            <small>{dark ? "Anonymous stays frosted, reveal stays warm." : "Light theme: same frosted anonymous, warm reveal."}</small>
           </span>
           <input type="checkbox" role="switch" className="theme-switch" checked={dark}
             aria-label="Dark theme" onChange={(e) => toggleTheme(e.target.checked)} />

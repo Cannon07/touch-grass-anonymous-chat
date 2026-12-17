@@ -22,11 +22,11 @@ function Landing({ children }: { children: ReactNode }) {
       <section className="landing-copy">
         <LogoMark size={52} />
         <h1>Say it first.<br />Reveal when you're ready.</h1>
-        <p className="lede">Message someone you know — a friend, a colleague, someone from the meetup. They see a made-up name. You decide if they ever learn yours.</p>
+        <p className="lede">Message someone you know: a friend, a colleague, someone from the meetup. They see a made-up name. You decide if they ever learn yours.</p>
         <ol className="steps">
-          <li><b>01</b><span><strong>Find someone</strong> — nearby, or by name</span></li>
-          <li><b>02</b><span><strong>Send one message</strong> — anonymously, with consent</span></li>
-          <li><b>03</b><span><strong>Reveal</strong> — only if and when you want to</span></li>
+          <li><b>01</b><span><strong>Find someone</strong> nearby, or by name</span></li>
+          <li><b>02</b><span><strong>Send one message</strong> anonymously, with consent</span></li>
+          <li><b>03</b><span><strong>Reveal</strong> only if and when you want to</span></li>
         </ol>
       </section>
       <section className="landing-side">
@@ -42,7 +42,7 @@ function Landing({ children }: { children: ReactNode }) {
         <Dialog title={legal === "terms" ? "Terms" : "Privacy Policy"} onClose={() => setLegal(null)}>
           {legal === "terms" ? (
             <>
-              <p>Touch Grass is for adults only. No threats, harassment, or sexual content involving anyone under 18 — we remove people who do this.</p>
+              <p>Touch Grass is for adults only. No threats, harassment, or sexual content involving anyone under 18. We remove people who do this.</p>
               <p>When you message someone first, you stay anonymous to them unless you reveal yourself. We can still trace an account if reported or required by law.</p>
             </>
           ) : (
@@ -238,7 +238,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
           Your real name
           <input autoComplete="name" placeholder="Your name" maxLength={REAL_NAME_MAX} required autoFocus value={name} onChange={(e) => onNameChange(e.target.value)} />
         </label>
-        <p className="hint">Please use your real name — your friends won't be able to message you anonymously without it.</p>
+        <p className="hint">Please use your real name, or your friends won't be able to message you anonymously.</p>
         <label className="field">
           Unique username (for your personal link)
           <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="username" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} required value={username}
@@ -254,7 +254,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
         </label>
         <label className="check">
           <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
-          <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in Settings.</small></span>
+          <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable. You can change it later in Settings.</small></span>
         </label>
         <Problem text={error} />
         <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN || currentCheck?.available === false}>Continue</button>
