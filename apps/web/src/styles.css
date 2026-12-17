@@ -1,6 +1,6 @@
 /*
  * Blur → Reveal. Anonymous is cool, frosted and out of focus; revealed is
- * warm and sharp. Colour encodes identity state and nothing else — the rest
+ * warm and sharp. Colour encodes identity state and nothing else; the rest
  * is neutral light ink on near-black, hairlines, and whitespace. Dark by default.
  */
 :root {
@@ -220,7 +220,7 @@ input:-webkit-autofill {
 .pick > .pick-name, .pick > .problem { width: 100%; }
 .pick-name { display: flex; align-items: center; gap: 0.85rem; padding: 0.85rem 1rem; border-radius: 1.1rem; background: var(--anon-soft); font-size: 1.6rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 
-/* App shell: Telegram Web style — one left column + conversation */
+/* App shell: Telegram Web style: one left column + conversation */
 .app { height: 100dvh; display: grid; background: var(--bg); animation: fade-in 240ms ease-out; }
 .side { position: relative; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
 .detail { display: none; min-height: 0; background: var(--bg); }
@@ -892,7 +892,7 @@ body {
 }
 
 /*
- * Density pass — chat-app metrics on an 8pt grid.
+ * Density pass: chat-app metrics on an 8pt grid.
  * Type scale 12/13/15/17/20/24 (Telegram/WhatsApp territory: 15px body,
  * 44px list avatars, ~64px rows, 36px chat header avatar, 15px bubbles).
  */
@@ -1159,7 +1159,7 @@ body {
   .resize-handle { width: auto; margin: 0; }
 }
 
-/* Right side: no panel — pattern directly visible, bars float on it */
+/* Right side: no panel, pattern directly visible, bars float on it */
 .detail {
   background: transparent; border: 0; box-shadow: none; border-radius: 0;
 }
@@ -1475,3 +1475,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .faq-a, .faq-item .faq-chevron { transition: none; }
 }
+
+/* Phone invites (upstream) */
+.invite-banner { padding: 0.75rem 0.9rem; border-radius: 0.9rem; background: var(--anon-soft); border: 1px solid var(--border); font-size: 0.92rem; line-height: 1.45; }
+.unmatched-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.invite-actions { display: grid; gap: 0.55rem; }
+.invite-actions a { text-decoration: none; text-align: center; }
+.turn-sender { margin: 1.15rem 0.8rem 1.4rem; padding: 1rem; border-radius: 1.15rem; background: var(--surface-2); border: 1px solid var(--border); display: grid; gap: 0.55rem; }
+.receiver-nudge { justify-content: space-between; flex-wrap: wrap; gap: 0.55rem; }
+.receiver-tip { margin-top: 0.2rem; }
+.receiver-tip a { color: var(--reveal); font-weight: 600; text-decoration: underline; }

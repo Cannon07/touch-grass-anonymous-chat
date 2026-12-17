@@ -38,7 +38,7 @@ export function Write({ target, chatId, about, hint, onClose, onSent, onBlocked,
             <span className="preview-who">
               <AnonymousAvatar name="anonymous" size={36} />
               A one-off made-up name
-              <span className="hint">— generated for this chat, not your real name</span>
+              <span className="hint">(generated for this chat, not your real name)</span>
             </span>
             <span className={text.trim() ? "preview-bubble" : "preview-bubble empty-bubble"}>
               {text.trim() || "Your message will appear here, exactly as they see it."}

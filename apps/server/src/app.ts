@@ -11,6 +11,7 @@ import type { Sql } from "./db.ts";
 import { registerDevTools } from "./dev.ts";
 import { UserError } from "./errors.ts";
 import { Hub } from "./hub.ts";
+import { Invites } from "./invites.ts";
 import { getNearby, setStatus } from "./nearby.ts";
 import { checkHandleAvailability, finishVerification, requestVerification, setPhoto, updateProfile } from "./profiles.ts";
 import { byLink, matchContacts, search } from "./search.ts";
@@ -55,6 +56,7 @@ export async function buildApp(sql: Sql, options: Options) {
   const app = Fastify({ bodyLimit: 32 * 1024, trustProxy: true });
   const hub = new Hub();
   const chats = new Chats(sql, hub);
+  const invites = new Invites(sql, hub, chats);
   await app.register(cookie);
   await app.register(websocket, { options: { maxPayload: 1024 } });
 
@@ -79,9 +81,21 @@ export async function buildApp(sql: Sql, options: Options) {
     reply.header("cache-control", "no-store");
   });
 
-  async function who(req: FastifyRequest): Promise<string> {
-    const account = await accounts.accountForToken(sql, req.cookies[SESSION]);
+  function tokenFrom(req: FastifyRequest): string | undefined {
+    const cookie = req.cookies[SESSION];
+    if (cookie) return cookie;
+    const auth = req.headers.authorization;
+    if (auth?.startsWith("Bearer ")) return auth.slice(7).trim() || undefined;
+    return undefined;
+  }
+
+  async function who(req: FastifyRequest, reply?: FastifyReply): Promise<string> {
+    const cookie = req.cookies[SESSION];
+    const token = tokenFrom(req);
+    const account = await accounts.accountForToken(sql, token);
     if (!account) throw new UserError(401, "signed_out", "Sign in to continue.");
+    // Re-issue the HttpOnly cookie if the client authenticated via its saved device token.
+    if (!cookie && token && reply) signIn(reply, token);
     return account;
   }
   const cookieOptions = { path: "/", httpOnly: true, sameSite: "lax", secure: config.production } as const;
@@ -101,7 +115,8 @@ export async function buildApp(sql: Sql, options: Options) {
   app.post("/api/login/code", async (req, reply) => {
     const phone = accounts.normalisePhone(z.object({ phone: z.string().max(40) }).parse(req.body).phone);
     if (!config.production && (options.skipLoginCode ?? config.skipLoginCode)) {
-      return signIn(reply, await accounts.signInWithPhone(sql, phone)).send({ signedIn: true });
+      const token = await accounts.signInWithPhone(sql, phone);
+      return signIn(reply, token).send({ signedIn: true, deviceToken: token });
     }
     limitIp(req.ip);
     options.sendCode(phone, await accounts.requestCode(sql, phone));
@@ -109,11 +124,28 @@ export async function buildApp(sql: Sql, options: Options) {
   });
   app.post("/api/login/verify", async (req, reply) => {
     const body = z.object({ phone: z.string().max(40), code: z.string().trim().max(12) }).parse(req.body);
-    return signIn(reply, await accounts.verifyCode(sql, accounts.normalisePhone(body.phone), body.code)).code(204).send();
+    const token = await accounts.verifyCode(sql, accounts.normalisePhone(body.phone), body.code);
+    const acc = await accounts.accountForToken(sql, token);
+    if (acc) await invites.claimForAccount(acc);
+    return signIn(reply, token).send({ deviceToken: token });
+  });
+  app.post("/api/session/device", async (req, reply) => {
+    const account = await who(req, reply);
+    const existing = tokenFrom(req);
+    if (existing) {
+      signIn(reply, existing);
+      return { deviceToken: existing };
+    }
+    const token = await accounts.createSession(sql, account);
+    signIn(reply, token);
+    return { deviceToken: token };
   });
   app.post("/api/logout", async (req, reply) => {
     const account = await who(req);
-    await accounts.endSession(sql, req.cookies[SESSION]!);
+    const cookieToken = req.cookies[SESSION];
+    const headerToken = tokenFrom(req);
+    if (cookieToken) await accounts.endSession(sql, cookieToken);
+    if (headerToken && headerToken !== cookieToken) await accounts.endSession(sql, headerToken);
     hub.disconnect(account);
     return reply.clearCookie(SESSION, cookieOptions).code(204).send();
   });
@@ -123,9 +155,9 @@ export async function buildApp(sql: Sql, options: Options) {
   app.get("/", async () => ({ ok: true }));
   app.get("/api/health", async () => ({ ok: true }));
 
-  app.get("/api/me", async (req) => accounts.getMe(sql, await who(req)));
+  app.get("/api/me", async (req, reply) => accounts.getMe(sql, await who(req, reply)));
   app.delete("/api/account", async (req, reply) => {
-    const account = await who(req);
+    const account = await who(req, reply);
     const removed = await sql.begin(async (tx) => {
       const aliases = (await tx<{ id: string }[]>`select id from identity.aliases where account_id = ${account}`).map((r) => r.id);
       const others = aliases.length === 0 ? [] : await tx<{ chatId: string; otherAccount: string }[]>`
@@ -140,7 +172,10 @@ export async function buildApp(sql: Sql, options: Options) {
       }
       if (chatIds.length > 0) await tx`delete from chat.chats where id = any(${chatIds})`;
       const [row] = await tx<{ phone_hmac: Buffer }[]>`select phone_hmac from identity.accounts where id = ${account}`;
-      if (row) await tx`delete from identity.login_codes where phone_hmac = ${row.phone_hmac}`;
+      if (row) {
+        await tx`delete from identity.login_codes where phone_hmac = ${row.phone_hmac}`;
+        await tx`delete from identity.invites where recipient_phone_hmac = ${row.phone_hmac}`;
+      }
       // Sessions, profile, aliases, blocks, presence and limits cascade from the account.
       await tx`delete from identity.accounts where id = ${account}`;
       return others;
@@ -199,6 +234,7 @@ export async function buildApp(sql: Sql, options: Options) {
       city: z.string().max(CITY_MAX).nullable().optional(),
     }).parse(req.body);
     await accounts.completeOnboarding(sql, account, body);
+    await invites.claimForAccount(account);
     return accounts.getMe(sql, account);
   });
   app.post("/api/me/verify", async (req) => {
@@ -242,6 +278,20 @@ export async function buildApp(sql: Sql, options: Options) {
     const account = await who(req);
     const { phones } = z.object({ phones: z.array(z.string().max(40)).max(100) }).parse(req.body);
     return { people: await matchContacts(sql, account, phones) };
+  });
+  app.post("/api/contacts/invite", async (req) => {
+    const account = await who(req);
+    const body = z.object({ phone: z.string().max(40), text: text(OPENING_MAX) }).parse(req.body);
+    return invites.create(account, body.phone, body.text);
+  });
+  app.get("/api/invites/:token", async (req) => {
+    const { token } = z.object({ token: z.string().trim().min(4).max(64) }).parse(req.params);
+    return invites.preview(token);
+  });
+  app.post("/api/invites/:token/claim", async (req) => {
+    const account = await who(req);
+    const { token } = z.object({ token: z.string().trim().min(4).max(64) }).parse(req.params);
+    return invites.claimByToken(account, token);
   });
   app.get("/api/to/:id", async (req) => {
     const account = await who(req);

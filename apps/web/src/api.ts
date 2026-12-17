@@ -9,17 +9,42 @@ export class Failure extends Error {
   }
 }
 
+const DEVICE_TOKEN_KEY = "tg_device_token";
+
+function readDeviceToken(): string | null {
+  try {
+    return localStorage.getItem(DEVICE_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeDeviceToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(DEVICE_TOKEN_KEY, token);
+    else localStorage.removeItem(DEVICE_TOKEN_KEY);
+  } catch {
+    // Ignore storage quota or restricted browsing mode errors.
+  }
+}
+
 async function call<T>(method: string, path: string, body?: object): Promise<T> {
+  const token = readDeviceToken();
+  const headers: Record<string, string> = {};
+  if (body) headers["content-type"] = "application/json";
+  if (token) headers.authorization = `Bearer ${token}`;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      ...(body && { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+      ...(Object.keys(headers).length > 0 && { headers }),
+      ...(body && { body: JSON.stringify(body) }),
     });
   } catch {
     throw new Failure(0, "Can't reach Touch Grass. Check your connection and try again.");
   }
   if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
+  if (res.status === 401) writeDeviceToken(null);
   const error = (await res.json().catch(() => null)) as ApiError | null;
   throw new Failure(res.status, error?.message ?? "Something went wrong on our side. Try again.");
 }
@@ -32,10 +57,34 @@ export type Target = { kind: "nearby" | "people" | "chats"; id: string; name: st
 export const api = {
   me: () => call<Me>("GET", "/me"),
   /** Signs in straight away when the server has login codes turned off for testing. */
-  requestCode: (phone: string) => post<{ signedIn: boolean }>("/login/code", { phone }),
-  verifyCode: (phone: string, code: string) => post("/login/verify", { phone, code }),
-  logOut: () => post("/logout"),
-  deleteAccount: () => call<void>("DELETE", "/account"),
+  requestCode: async (phone: string) => {
+    const res = await post<{ signedIn: boolean; deviceToken?: string }>("/login/code", { phone });
+    if (res.signedIn && res.deviceToken) writeDeviceToken(res.deviceToken);
+    return res;
+  },
+  verifyCode: async (phone: string, code: string) => {
+    const res = await post<{ deviceToken?: string } | undefined>("/login/verify", { phone, code });
+    if (res?.deviceToken) writeDeviceToken(res.deviceToken);
+  },
+  ensureDeviceToken: async () => {
+    if (readDeviceToken()) return;
+    const res = await post<{ deviceToken: string }>("/session/device");
+    writeDeviceToken(res.deviceToken);
+  },
+  logOut: async () => {
+    try {
+      await post("/logout");
+    } finally {
+      writeDeviceToken(null);
+    }
+  },
+  deleteAccount: async () => {
+    try {
+      await call<void>("DELETE", "/account");
+    } finally {
+      writeDeviceToken(null);
+    }
+  },
   declareAge: (birthDate: string) => post<Me>("/me/age", { birthDate, acceptTerms: true }),
   detectCity: () => call<{ city: string | null; source: string }>("GET", "/location/detect"),
   setCity: (city: string) => call<Me>("PUT", "/me/city", { city }),
@@ -50,6 +99,10 @@ export const api = {
   setPhoto: (jpeg: string | null) => call<Me>("PUT", "/me/photo", { jpeg }),
   search: (name: string) => post<SearchResults>("/search", { name }),
   matchContacts: (phones: string[]) => post<{ people: SearchResult[] }>("/contacts/match", { phones }),
+  invitePhone: (phone: string, text: string) =>
+    post<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string }>("/contacts/invite", { phone, text }),
+  previewInvite: (token: string) => call<{ exists: boolean; claimed: boolean; senderName: string | null }>("GET", `/invites/${encodeURIComponent(token)}`),
+  claimInvite: (token: string) => post<{ self: boolean; chatId: string | null }>(`/invites/${encodeURIComponent(token)}/claim`),
   byLink: (id: string) => call<{ person: SearchResult | null; isSelf: boolean }>("GET", `/to/${encodeURIComponent(id)}`),
   open: (t: Target, text: string) => post<{ chatId: string; sent: boolean }>(`/${t.kind}/${t.id}/chat`, { text }),
   chat: (id: string, step: "reveal" | "swap" | "offer") => post(`/chats/${id}/${step}`),
@@ -103,7 +156,7 @@ export function connect(): () => void {
   const start = async () => {
     try {
       let url = `${proto}://${host}/api/live`;
-      if (host !== location.host) {
+      if (host !== location.host || readDeviceToken()) {
         const { ticket } = await post<{ ticket: string }>("/live/ticket");
         if (stopped) return;
         url += `?ticket=${encodeURIComponent(ticket)}`;

@@ -31,7 +31,7 @@ export async function detectCitySilently(): Promise<string | null> {
       const city = await lookup();
       if (city) return city;
     } catch {
-      // Ignore network/timeout failures — background detection is best-effort.
+      // Ignore network/timeout failures; background detection is best-effort.
     }
   }
 

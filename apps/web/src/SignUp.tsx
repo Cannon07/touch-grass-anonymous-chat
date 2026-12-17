@@ -20,7 +20,19 @@ export function SignIn({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [resent, setResent] = useState(false);
+  const [inviteSender, setInviteSender] = useState<string | null>(null);
   const { busy, error, run } = useAction();
+
+  useEffect(() => {
+    const match = /^#\/i\/([^/]+)$/.exec(location.hash);
+    if (!match?.[1]) return;
+    let active = true;
+    api.previewInvite(match[1]).then(
+      (res) => { if (active && res.exists && !res.claimed && res.senderName) setInviteSender(res.senderName); },
+      () => {},
+    );
+    return () => { active = false; };
+  }, []);
 
   // The card shows +91; a number typed with its own country code is used as-is.
   const fullPhone = phone.trim().startsWith("+") ? phone.trim() : `+91${phone.replace(/[^0-9]/g, "")}`;
@@ -36,6 +48,11 @@ export function SignIn({ onDone }: { onDone: () => void }) {
     return (
       <Landing>
         <h2>Welcome</h2>
+        {inviteSender && (
+          <p className="invite-banner">
+            <strong>{inviteSender}</strong> left an anonymous first message for you. Sign in to read it and reply.
+          </p>
+        )}
         <p className="hint">We'll text you a code. Your number is never shown to anyone.</p>
         <form onSubmit={submit}>
           <label className="phone-field">
@@ -195,7 +212,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
           Your real name
           <input autoComplete="name" placeholder="Your name" maxLength={REAL_NAME_MAX} required autoFocus value={name} onChange={(e) => onNameChange(e.target.value)} />
         </label>
-        <p className="hint">Please use your real name — your friends won't be able to message you anonymously without it.</p>
+        <p className="hint">Please use your real name, or your friends won't be able to message you anonymously.</p>
         <label className="field">
           Unique username (for your personal link)
           <input autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="username" minLength={HANDLE_MIN} maxLength={HANDLE_MAX} required value={username}
@@ -211,7 +228,7 @@ export function NameSetup({ onMe }: { onMe: (me: Me) => void }) {
         </label>
         <label className="check">
           <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
-          <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in Settings.</small></span>
+          <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable. You can change it later in Settings.</small></span>
         </label>
         <Problem text={error} />
         <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN || currentCheck?.available === false}>Continue</button>

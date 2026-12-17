@@ -60,7 +60,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
   const notificationNote = !("Notification" in window)
     ? "This browser doesn't support notifications."
     : Notification.permission === "denied"
-      ? "Blocked in your browser settings — allow notifications for this site to use this."
+      ? "Blocked in your browser settings. Allow notifications for this site to use this."
       : "A quiet heads-up on this device when a message arrives and the tab is hidden. No message text is shown.";
   const changeLanguage = (code: string) => {
     setLanguage(code);
@@ -109,7 +109,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
       await navigator.clipboard.writeText(shareUrl);
       toast("Link copied");
     } catch {
-      toast("Copy failed — select and copy the link");
+      toast("Copy failed. Select and copy the link.");
     }
   };
 
@@ -209,7 +209,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
           <span className="settings-chip reveal" aria-hidden="true"><MoonIcon /></span>
           <span className="settings-row-text">
             <span>Dark theme</span>
-            <small>{dark ? "Anonymous stays frosted, reveal stays warm." : "Light theme — same frosted anonymous, warm reveal."}</small>
+            <small>{dark ? "Anonymous stays frosted, reveal stays warm." : "Light theme: same frosted anonymous, warm reveal."}</small>
           </span>
           <input type="checkbox" role="switch" className="theme-switch" checked={dark}
             aria-label="Dark theme" onChange={(e) => toggleTheme(e.target.checked)} />
@@ -261,7 +261,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
           <span className="settings-chip" aria-hidden="true"><GlobeIcon /></span>
           <span className="settings-row-text">
             <span>Interface language</span>
-            <small>Translations are rolling out — the interface stays in English for now, and your choice is saved.</small>
+            <small>Translations are rolling out. The interface stays in English for now, and your choice is saved.</small>
           </span>
           <select className="settings-select" value={language} aria-label="Interface language"
             onChange={(e) => changeLanguage(e.target.value)}>
@@ -366,7 +366,7 @@ export function Settings({ me, onMe, onLogOut }: { me: Extract<Me, { stage: "rea
 
       {confirmDelete && (
         <Dialog title="Delete your account?" onClose={() => { if (!deleting) setConfirmDelete(false); }}>
-          <p>This permanently deletes your profile, your anonymous link, and every chat and message — for the other person too. It can't be undone, and signing in again would start a brand-new account.</p>
+          <p>This permanently deletes your profile, your anonymous link, and every chat and message, for the other person too. It can't be undone, and signing in again would start a brand-new account.</p>
           {deleteError && <p className="problem" role="alert">{deleteError}</p>}
           <button className="danger" disabled={deleting} onClick={() => void deleteAccount()}>
             {deleting ? "Deleting…" : "Delete my account"}

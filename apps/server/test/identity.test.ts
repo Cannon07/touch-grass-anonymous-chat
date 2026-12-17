@@ -231,3 +231,28 @@ test("turning search off removes you from results but keeps your chats", async (
   assert.ok(me.stage === "ready" && me.profile.state === "verified" && !me.profile.showDistance);
   assert.equal((await chat(by, id)).person!.name, p.realName);
 });
+
+test("inviting an unregistered phone number delivers the anonymous message as soon as they join", async () => {
+  const sender = await named();
+  const target = t.newcomer();
+  const res = (await sender.post("/api/contacts/invite", { phone: target.phone, text: "Guess who from work" })).json<{ status: string; token: string; senderName: string }>();
+  assert.equal(res.status, "invited");
+  assert.ok(res.token && res.senderName);
+  assert.deepEqual((await sender.get(`/api/invites/${res.token}`)).json(), { exists: true, claimed: false, senderName: res.senderName });
+
+  await target.logIn();
+  await target.post("/api/me/age", { birthDate: "1993-04-12", acceptTerms: true });
+  await target.post("/api/me/name", { name: "Neha Kulkarni", username: `nehak${n++}`, about: "Product", searchable: true });
+  target.realName = "Neha Kulkarni";
+  target.knownTo.add(sender);
+
+  const inbox = await target.chats();
+  assert.equal(inbox.length, 1);
+  assert.equal(inbox[0]!.username, res.senderName);
+  assert.equal(inbox[0]!.lastText, "Guess who from work");
+  assert.equal(inbox[0]!.state, "request");
+
+  const claimed = (await target.post(`/api/invites/${res.token}/claim`)).json<{ self: boolean; chatId: string | null }>();
+  assert.equal(claimed.self, false);
+  assert.equal(claimed.chatId, inbox[0]!.id);
+});

@@ -24,7 +24,7 @@ function FallbackProfile({ onMe }: { onMe: (me: Me) => void }) {
         Your real name
         <input autoComplete="name" maxLength={REAL_NAME_MAX} required value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <p className="hint">Use your real name — your friends won't be able to message you anonymously without it.</p>
+      <p className="hint">Use your real name, or your friends won't be able to message you anonymously.</p>
       <label className="field">
         Username (for your personal link)
         <input autoComplete="username" autoCapitalize="none" spellCheck={false} minLength={HANDLE_MIN} maxLength={HANDLE_MAX} required value={username} onChange={(e) => setUsername(cleanHandleInput(e.target.value))} />
@@ -35,7 +35,7 @@ function FallbackProfile({ onMe }: { onMe: (me: Me) => void }) {
       </label>
       <label className="check">
         <input type="checkbox" checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
-        <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable — you can change it later in Settings.</small></span>
+        <span>Let friends find me by name or phone number<small>Off by default. Turn it on only if you want to be findable. You can change it later in Settings.</small></span>
       </label>
       <Problem text={error} />
       <button className="main" disabled={busy || !name.trim() || username.length < HANDLE_MIN}>Save profile</button>
@@ -160,7 +160,7 @@ export function PrivacyToggles({ profile, onMe }: { profile: Extract<Profile, { 
 export const RealName = ({ profile, onMe }: { profile: Profile; onMe: (me: Me) => void }) =>
   profile.state === "verified" ? <Settings profile={profile} onMe={onMe} /> : <FallbackProfile onMe={onMe} />;
 
-/** Profile avatar with a hovering pencil — click to change the photo, no separate button. */
+/** Profile avatar with a hovering pencil. Click to change the photo, no separate button. */
 export function ProfilePhotoEditor({ profile, onMe, size = 68 }: {
   profile: Extract<Profile, { state: "verified" }>; onMe: (me: Me) => void; size?: number;
 }) {

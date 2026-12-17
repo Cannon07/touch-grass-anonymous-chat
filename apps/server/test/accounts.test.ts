@@ -94,6 +94,20 @@ test("impossible birth dates are rejected", async () => {
   }
 });
 
+test("device token keeps the device signed in even if cookies are cleared, until sign out", async () => {
+  const p = t.newcomer();
+  await p.post("/api/login/code", { phone: p.phone });
+  const res = await p.post("/api/login/verify", { phone: p.phone, code: p.code() });
+  assert.equal(res.statusCode, 200);
+  const { deviceToken } = res.json<{ deviceToken: string }>();
+  assert.ok(deviceToken);
+  const viaBearer = await t.app.inject({ method: "GET", url: "/api/me", headers: { authorization: `Bearer ${deviceToken}` } });
+  assert.equal(viaBearer.statusCode, 200);
+  assert.ok(String(viaBearer.headers["set-cookie"]).includes("tg_session="));
+  assert.equal((await t.app.inject({ method: "POST", url: "/api/logout", headers: { authorization: `Bearer ${deviceToken}` } })).statusCode, 204);
+  assert.equal((await t.app.inject({ method: "GET", url: "/api/me", headers: { authorization: `Bearer ${deviceToken}` } })).statusCode, 401);
+});
+
 test("signing out ends the session", async () => {
   const p = await t.join();
   assert.equal((await p.post("/api/logout")).statusCode, 204);

@@ -135,7 +135,14 @@ export async function createSession(sql: Sql, accountId: string): Promise<string
 export async function accountForToken(sql: Sql, token: string | undefined): Promise<string | null> {
   if (!token) return null;
   const [row] = await sql<{ account_id: string }[]>`
-    select account_id from identity.sessions where token_hash = ${hash("session", token)} and expires_at > now()`;
+    update identity.sessions
+    set expires_at = case
+      when expires_at < now() + make_interval(days => ${rules.sessionDays - 30})
+        then now() + make_interval(days => ${rules.sessionDays})
+      else expires_at
+    end
+    where token_hash = ${hash("session", token)} and expires_at > now()
+    returning account_id`;
   return row?.account_id ?? null;
 }
 

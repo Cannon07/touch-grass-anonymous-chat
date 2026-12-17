@@ -128,7 +128,7 @@ function Demo() {
         <div className="demo-messages" aria-live="off">
           {stage >= 1 && (
             <p className="demo-bubble theirs">
-              Hey — your talk at the meetup was the best one there. The demo at the end?
+              Hey, your talk at the meetup was the best one there. The demo at the end?
             </p>
           )}
           {stage >= 2 && <p className="demo-bubble mine">Thank you! Who is this though?</p>}
@@ -171,7 +171,7 @@ function Demo() {
         </div>
       </div>
       <p className="demo-caption">
-        {phase === "done" ? "You choose when they know." : "Try it — tap Reveal."}
+        {phase === "done" ? "You choose when they know." : "Try it: tap Reveal."}
       </p>
     </div>
   );
@@ -179,11 +179,11 @@ function Demo() {
 
 const FAQS: Array<[string, string]> = [
   ["Will they know it's me?",
-   "No. When you write first, they see a one-off made-up name and a frosted avatar — not your name, photo, or number. They only learn who you are if you reveal yourself in that chat."],
+   "No. When you write first, they see a one-off made-up name and a frosted avatar, not your name, photo, or number. They only learn who you are if you reveal yourself in that chat."],
   ["Do I have to reveal?",
    "Never. Revealing is always your choice, in each chat separately. Plenty of conversations can stay anonymous the whole way through."],
   ["Can I undo a reveal?",
-   "No — once you've told someone who you are in a chat, that can't be taken back. That's why the app asks you to confirm first."],
+   "No. Once you've told someone who you are in a chat, that can't be taken back. That's why the app asks you to confirm first."],
   ["Is my phone number visible?",
    "Never. Your number signs you in and privately matches contacts; it is not shown to anyone, and being findable by name or number is off unless you turn it on."],
   ["What if someone harasses me?",
@@ -255,13 +255,13 @@ export function Landing({ children }: { children: ReactNode }) {
           <LogoMark size={52} />
           <h1>Say it first.<br />Reveal when you're ready.</h1>
           <p className="lede">
-            Message someone you know — a friend, a colleague, someone from the meetup.
+            Message someone you know: a friend, a colleague, someone from the meetup.
             They see a made-up name. You decide if they ever learn yours.
           </p>
           <ol className="steps">
-            <li><b>01</b><span><strong>Find someone</strong> — nearby, or by name</span></li>
-            <li><b>02</b><span><strong>Send one message</strong> — anonymously, with consent</span></li>
-            <li><b>03</b><span><strong>Reveal</strong> — only if and when you want to</span></li>
+            <li><b>01</b><span><strong>Find someone</strong> nearby, or by name</span></li>
+            <li><b>02</b><span><strong>Send one message</strong> anonymously, with consent</span></li>
+            <li><b>03</b><span><strong>Reveal</strong> only if and when you want to</span></li>
           </ol>
           <div className="alias-marquee" aria-hidden="true">
             <div className="alias-track">
@@ -306,7 +306,7 @@ export function Landing({ children }: { children: ReactNode }) {
               <span className="cardlet-bubble">Hey, is this seat taken?</span>
             </span>
             <h3>2. Write anonymously</h3>
-            <p>You get one opening message under a made-up name. They accept before the conversation continues — no cold spam.</p>
+            <p>You get one opening message under a made-up name. They accept before the conversation continues, no cold spam.</p>
           </Reveal>
           <Reveal className="landing-cardlet warm">
             <span className="cardlet-visual">
@@ -317,7 +317,7 @@ export function Landing({ children }: { children: ReactNode }) {
               </span>
             </span>
             <h3>3. Reveal when ready</h3>
-            <p>One tap brings you into focus — name and photo, in that chat only. Or never reveal at all. Both are fine.</p>
+            <p>One tap brings you into focus: name and photo, in that chat only. Or never reveal at all. Both are fine.</p>
           </Reveal>
         </div>
       </section>
@@ -331,12 +331,12 @@ export function Landing({ children }: { children: ReactNode }) {
           <Reveal className="landing-cardlet">
             <span className="cardlet-icon"><CompassIcon /></span>
             <h3>Nearby</h3>
-            <p>People around you who've said they're up for a chat, with a status like “anyone for coffee?”. You see roughly how far — same city or not — never an exact location.</p>
+            <p>People around you who've said they're up for a chat, with a status like “anyone for coffee?”. You see roughly how far (same city or not), never an exact location.</p>
           </Reveal>
           <Reveal className="landing-cardlet">
             <span className="cardlet-icon"><LinkIcon /></span>
             <h3>Your personal link</h3>
-            <p>Share your link and anyone can write to you first, anonymously. Being findable by name or phone number is off by default — you turn it on only if you want it.</p>
+            <p>Share your link and anyone can write to you first, anonymously. Being findable by name or phone number is off by default. You turn it on only if you want it.</p>
           </Reveal>
         </div>
       </section>
@@ -346,14 +346,14 @@ export function Landing({ children }: { children: ReactNode }) {
           <p className="eyebrow">Safety</p>
           <h2>Anonymous, but accountable.</h2>
           <p className="section-lede">
-            Anonymity here is between you and the other person — not a hiding place for abuse.
+            Anonymity here is between you and the other person, not a hiding place for abuse.
           </p>
         </Reveal>
         <div className="landing-grid two">
           <Reveal className="landing-cardlet">
             <span className="cardlet-icon"><EyeOffIcon /></span>
             <h3>Your number stays yours</h3>
-            <p>Your phone number is never shown to anyone. It signs you in and matches contacts privately — that's all.</p>
+            <p>Your phone number is never shown to anyone. It signs you in and matches contacts privately, that's all.</p>
           </Reveal>
           <Reveal className="landing-cardlet">
             <span className="cardlet-icon"><BanIcon /></span>
@@ -363,7 +363,7 @@ export function Landing({ children }: { children: ReactNode }) {
           <Reveal className="landing-cardlet">
             <span className="cardlet-icon"><ShieldIcon /></span>
             <h3>Adults only</h3>
-            <p>Touch Grass is for people 18 or over. No threats, harassment, or sexual content involving anyone under 18 — we remove people who do this.</p>
+            <p>Touch Grass is for people 18 or over. No threats, harassment, or sexual content involving anyone under 18. We remove people who do this.</p>
           </Reveal>
           <Reveal className="landing-cardlet">
             <span className="cardlet-icon"><EyeIcon /></span>
@@ -387,7 +387,7 @@ export function Landing({ children }: { children: ReactNode }) {
         <Reveal>
           <LogoMark size={56} />
           <h2>Someone's been meaning to say something.</h2>
-          <p>Maybe it's you. Say it first — reveal when you're ready.</p>
+          <p>Maybe it's you. Say it first, reveal when you're ready.</p>
           <button type="button" className="main landing-cta-btn" onClick={toSignup}>
             Get started
           </button>
@@ -407,7 +407,7 @@ export function Landing({ children }: { children: ReactNode }) {
         <Dialog title={legal === "terms" ? "Terms" : "Privacy Policy"} onClose={() => setLegal(null)}>
           {legal === "terms" ? (
             <>
-              <p>Touch Grass is for adults only. No threats, harassment, or sexual content involving anyone under 18 — we remove people who do this.</p>
+              <p>Touch Grass is for adults only. No threats, harassment, or sexual content involving anyone under 18. We remove people who do this.</p>
               <p>When you message someone first, you stay anonymous to them unless you reveal yourself. We can still trace an account if reported or required by law.</p>
             </>
           ) : (
