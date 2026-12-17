@@ -1164,3 +1164,25 @@ body {
   background: transparent; border: 0; box-shadow: none; border-radius: 0;
 }
 :root[data-theme="light"] .detail { box-shadow: none; }
+
+/* Header + composer bars: translucent stained glass over the pattern */
+.conversation > header, .conversation footer {
+  background:
+    linear-gradient(155deg, rgb(148 167 187 / 0.14), transparent 50%),
+    color-mix(in srgb, var(--surface) 58%, transparent);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border-color: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.identity-bar {
+  background: color-mix(in srgb, var(--anon-soft) 62%, transparent);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+.identity-bar.known { background: color-mix(in srgb, var(--reveal-soft) 62%, transparent); }
+:root[data-theme="light"] .conversation > header,
+:root[data-theme="light"] .conversation footer {
+  background:
+    linear-gradient(155deg, rgb(91 113 134 / 0.12), transparent 50%),
+    color-mix(in srgb, var(--surface) 60%, transparent);
+}
