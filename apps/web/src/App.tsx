@@ -49,7 +49,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   const sideRef = useRef<HTMLDivElement>(null);
   const [sideWidth, setSideWidth] = useState(() => {
     const saved = Number(localStorage.getItem("tg-side-width"));
-    return saved >= 280 && saved <= 520 ? saved : 352;
+    return saved >= 280 && saved <= 520 ? saved : 336;
   });
   const [resizing, setResizing] = useState(false);
   const startResize = (e: React.PointerEvent) => {
@@ -214,7 +214,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
         aria-label="Resize sidebar" aria-valuenow={sideWidth} aria-valuemin={280} aria-valuemax={520} tabIndex={0}
         title="Drag to resize · double-click to reset"
         onPointerDown={startResize}
-        onDoubleClick={() => setSideWidth(352)}
+        onDoubleClick={() => setSideWidth(336)}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") setSideWidth((w) => Math.max(280, w - 16));
           if (e.key === "ArrowRight") setSideWidth((w) => Math.min(520, w + 16));
