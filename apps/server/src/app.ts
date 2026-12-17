@@ -156,6 +156,34 @@ export async function buildApp(sql: Sql, options: Options) {
   app.get("/api/health", async () => ({ ok: true }));
 
   app.get("/api/me", async (req, reply) => accounts.getMe(sql, await who(req, reply)));
+  app.delete("/api/account", async (req, reply) => {
+    const account = await who(req, reply);
+    const removed = await sql.begin(async (tx) => {
+      const aliases = (await tx<{ id: string }[]>`select id from identity.aliases where account_id = ${account}`).map((r) => r.id);
+      const others = aliases.length === 0 ? [] : await tx<{ chatId: string; otherAccount: string }[]>`
+        select distinct m.chat_id as "chatId", oa.account_id as "otherAccount"
+        from chat.members m
+        join chat.members m2 on m2.chat_id = m.chat_id and m2.alias_id <> m.alias_id
+        join identity.aliases oa on oa.id = m2.alias_id
+        where m.alias_id = any(${aliases})`;
+      const chatIds = [...new Set(others.map((r) => r.chatId))];
+      if (aliases.length > 0) {
+        await tx`delete from chat.reports where reporter_alias_id = any(${aliases}) or reported_alias_id = any(${aliases})`;
+      }
+      if (chatIds.length > 0) await tx`delete from chat.chats where id = any(${chatIds})`;
+      const [row] = await tx<{ phone_hmac: Buffer }[]>`select phone_hmac from identity.accounts where id = ${account}`;
+      if (row) {
+        await tx`delete from identity.login_codes where phone_hmac = ${row.phone_hmac}`;
+        await tx`delete from identity.invites where recipient_phone_hmac = ${row.phone_hmac}`;
+      }
+      // Sessions, profile, aliases, blocks, presence and limits cascade from the account.
+      await tx`delete from identity.accounts where id = ${account}`;
+      return others;
+    });
+    for (const { chatId, otherAccount } of removed) hub.send(otherAccount, { type: "removed", chatId });
+    hub.disconnect(account);
+    return reply.clearCookie(SESSION, cookieOptions).code(204).send();
+  });
   app.get("/api/location/detect", async (req) => {
     await who(req);
     return accounts.detectCity(req.ip, req.headers);

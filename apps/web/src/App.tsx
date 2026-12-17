@@ -4,7 +4,7 @@ import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
 import { detectCitySilently } from "./location.ts";
-import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, MenuIcon, SearchIcon } from "./Identity.tsx";
+import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, SearchIcon } from "./Identity.tsx";
 import { Avatar, Face, nameOf } from "./Face.tsx";
 import { Nearby } from "./Nearby.tsx";
 import { InviteClaimDialog, Search, ToLinkDialog } from "./Search.tsx";
@@ -39,7 +39,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   unread: number; refresh: number; goToChat: (id: string) => void; loadChats: () => void;
   onMe: (me: Me) => void; onLogOut: () => void; toLinkId: string | null; inviteToken: string | null;
 }) {
-  const [drawer, setDrawer] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
   const [query, setQuery] = useState("");
   const [popup, setPopup] = useState(false);
@@ -47,6 +46,30 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   const [searching, setSearching] = useState(false);
   const [chosen, setChosen] = useState<SearchResult | null>(null);
   const searchTurn = useRef(0);
+  const sideRef = useRef<HTMLDivElement>(null);
+  const [sideWidth, setSideWidth] = useState(() => {
+    const saved = Number(localStorage.getItem("tg-side-width"));
+    return saved >= 280 && saved <= 520 ? saved : 336;
+  });
+  const [resizing, setResizing] = useState(false);
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sideRef.current?.getBoundingClientRect().width ?? sideWidth;
+    setResizing(true);
+    const move = (ev: PointerEvent) => {
+      const next = Math.min(520, Math.max(280, Math.round(startWidth + ev.clientX - startX)));
+      setSideWidth(next);
+    };
+    const up = () => {
+      setResizing(false);
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
+  useEffect(() => { localStorage.setItem("tg-side-width", String(sideWidth)); }, [sideWidth]);
 
   const q = query.trim().toLowerCase();
   const matchedChats = q && chats
@@ -68,18 +91,22 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   }, [query, q.length]);
 
   useEffect(() => {
-    if (!drawer && !popup) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setDrawer(false);
-      setPopup(false);
-    };
+    if (!popup) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPopup(false); };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [drawer, popup]);
+  }, [popup]);
+
+  // Local notification for incoming messages while the tab is hidden (Settings → Notifications).
+  useEffect(() => subscribe((event) => {
+    if (event.type !== "message" || event.message.mine || !document.hidden) return;
+    if (localStorage.getItem("tg-notifications") !== "on") return;
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try { new Notification("Touch Grass", { body: "You have a new message" }); } catch { /* unsupported */ }
+  }), []);
 
   const closeSearch = () => { setQuery(""); setPopup(false); setPeople(null); };
-  const go = (hash: string) => { setDrawer(false); closeSearch(); location.hash = hash; };
+  const go = (hash: string) => { closeSearch(); location.hash = hash; };
   const tabs = [
     ["chats", "Chats", <ChatIcon key="chats" />],
     ["nearby", "Nearby", <CompassIcon key="nearby" />],
@@ -87,14 +114,35 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
     ["settings", "Settings", <GearIcon key="settings" />],
   ] as const;
   const displayName = me.profile.state === "verified" ? me.profile.name : me.username;
+  const settingsOpen = tab === "settings" || tab === "you";
 
   return (
-    <main className={chatId ? "app in-chat" : "app"}>
-      <div className="side">
-        <header className="side-head">
-          <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer((open) => !open)}>
-            <MenuIcon />
+    <main className={`app${chatId ? " in-chat" : ""}${settingsOpen ? " settings-open" : ""}`} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
+      <nav className="dock" aria-label="Main menu">
+        <button type="button" className="dock-item dock-profile" aria-label={`${displayName}: Settings`}
+          onClick={() => go("/settings")}>
+          {me.profile.state === "verified" ? <Face person={me.profile} size={34} /> : <AnonymousAvatar name={me.username} size={34} />}
+          <span className="dock-tip" aria-hidden="true">{displayName}</span>
+        </button>
+        <span className="dock-sep" aria-hidden="true" />
+        {tabs.map(([key, label, icon]) => (
+          <button key={key} type="button" className="dock-item" aria-label={label}
+            aria-current={tab === key || (key === "nearby" && tab === "to") || (key === "settings" && tab === "you") ? "page" : undefined}
+            onClick={() => go(`/${key}`)}>
+            {icon}
+            {key === "chats" && unread > 0 && <b className="dock-badge" aria-label={`${unread} unread`}>{unread}</b>}
+            <span className="dock-tip" aria-hidden="true">{label}</span>
           </button>
+        ))}
+        <span className="dock-sep" aria-hidden="true" />
+        <button type="button" className="dock-item dock-signout" aria-label="Sign out"
+          onClick={() => setConfirmOut(true)}>
+          <LogoutIcon />
+          <span className="dock-tip" aria-hidden="true">Sign out</span>
+        </button>
+      </nav>
+      <div className="side" ref={sideRef}>
+        <header className="side-head">
           <div className="search-bar">
             <SearchIcon />
             <input
@@ -108,6 +156,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
             )}
           </div>
         </header>
+
 
         {popup && q && (
           <>
@@ -155,14 +204,24 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           </>
         )}
 
-        {tab === "settings" || tab === "you" ? <Settings me={me} onMe={onMe} onLogOut={onLogOut} />
+        {settingsOpen ? <ChatList chats={chats} currentId={chatId} />
           : tab === "search" ? <Search linkId={me.linkId} goToChat={goToChat} />
           : tab === "nearby" || tab === "to" ? <Nearby me={me} onMe={onMe} refresh={refresh} goToChat={goToChat} />
           : <ChatList chats={chats} currentId={chatId} />}
       </div>
 
+      <div className={resizing ? "resize-handle active" : "resize-handle"} role="separator" aria-orientation="vertical"
+        aria-label="Resize sidebar" aria-valuenow={sideWidth} aria-valuemin={280} aria-valuemax={520} tabIndex={0}
+        title="Drag to resize · double-click to reset"
+        onPointerDown={startResize}
+        onDoubleClick={() => setSideWidth(336)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") setSideWidth((w) => Math.max(280, w - 16));
+          if (e.key === "ArrowRight") setSideWidth((w) => Math.min(520, w + 16));
+        }} />
       <div className="detail">
-        {chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
+        {settingsOpen ? <Settings me={me} onMe={onMe} onLogOut={onLogOut} />
+          : chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
           : chatId && chats ? <div className="empty"><p>This chat is no longer available.</p><a className="second" href="#/chats">Back to chats</a></div>
           : (
             <div className="empty placeholder">
@@ -173,37 +232,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           )}
       </div>
 
-      <div className={drawer ? "drawer-wrap open" : "drawer-wrap"} aria-hidden={!drawer}>
-        <button type="button" className="drawer-backdrop" aria-label="Close menu" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
-        <nav className="drawer" aria-label="Main menu">
-          <button type="button" className="drawer-me" tabIndex={drawer ? 0 : -1} onClick={() => go("/settings")}>
-            {me.profile.state === "verified" ? <Face person={me.profile} size={40} /> : <AnonymousAvatar name={me.username} size={40} />}
-            <span>
-              <strong>{displayName}</strong>
-              <span>{me.profile.state === "verified" ? `@${me.username}` : "Anonymous nearby"}</span>
-            </span>
-          </button>
-          <div className="drawer-links">
-            {tabs.map(([key, label, icon]) => (
-              <button
-                key={key} type="button" tabIndex={drawer ? 0 : -1}
-                aria-current={tab === key || (key === "nearby" && tab === "to") || (key === "settings" && tab === "you") ? "page" : undefined}
-                onClick={() => go(`/${key}`)}
-              >
-                {icon}
-                <span>{label}</span>
-                {key === "chats" && unread > 0 && <b className="badge" aria-label={`${unread} unread`}>{unread}</b>}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button" className="drawer-signout" tabIndex={drawer ? 0 : -1}
-            onClick={() => { setDrawer(false); setConfirmOut(true); }}
-          >
-            <LogoutIcon /><span>Sign out</span>
-          </button>
-        </nav>
-      </div>
 
       {confirmOut && (
         <Dialog title="Sign out?" onClose={() => setConfirmOut(false)}>

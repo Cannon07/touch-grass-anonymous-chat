@@ -78,6 +78,13 @@ export const api = {
       writeDeviceToken(null);
     }
   },
+  deleteAccount: async () => {
+    try {
+      await call<void>("DELETE", "/account");
+    } finally {
+      writeDeviceToken(null);
+    }
+  },
   declareAge: (birthDate: string) => post<Me>("/me/age", { birthDate, acceptTerms: true }),
   detectCity: () => call<{ city: string | null; source: string }>("GET", "/location/detect"),
   setCity: (city: string) => call<Me>("PUT", "/me/city", { city }),
