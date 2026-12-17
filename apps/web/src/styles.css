@@ -1135,3 +1135,20 @@ html.reduce-animations *, html.reduce-animations *::before, html.reduce-animatio
   .settings-back { display: grid; }
   .detail .settings { padding-top: calc(0.8rem + env(safe-area-inset-top)); }
 }
+
+/* Generated doodle pattern behind the floating panels */
+body {
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgb(148 167 187 / 0.08), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, rgb(240 168 50 / 0.06), transparent 60%),
+    url("/pattern.svg") 0 0 / 280px 280px repeat,
+    #0a0a0d;
+}
+:root[data-theme="light"] body {
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgb(91 113 134 / 0.10), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, rgb(217 138 22 / 0.08), transparent 60%),
+    url("/pattern.svg") 0 0 / 280px 280px repeat,
+    #ecece7;
+}
+.landing { background: transparent; }
