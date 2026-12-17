@@ -971,3 +971,85 @@ dialog { border-radius: 1.35rem 1.35rem 0 0; }
 .person .face, .person .anon-avatar { width: 60px !important; height: 60px !important; }
 .toast { font-size: 0.9rem; }
 .empty.designed { margin: 1.8rem auto; }
+
+/* Floating dock: circular icon menu, name tooltip on hover */
+.side { position: relative; }
+.pane { padding-left: 4.35rem; }
+.search-popup { left: 4.9rem; }
+.dock {
+  position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%);
+  z-index: 45; display: grid; justify-items: center; gap: 0.3rem;
+  padding: 0.55rem 0.45rem; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background:
+    linear-gradient(165deg, rgb(148 167 187 / 0.16), transparent 50%),
+    linear-gradient(15deg, rgb(240 168 50 / 0.07), transparent 55%),
+    color-mix(in srgb, var(--surface-2) 78%, transparent);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: 0 1.2rem 3rem rgb(0 0 0 / 0.45);
+  animation: dock-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(-50%) translateX(-0.7rem) scale(0.92); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); }
+}
+:root[data-theme="light"] .dock {
+  background:
+    linear-gradient(165deg, rgb(91 113 134 / 0.14), transparent 50%),
+    linear-gradient(15deg, rgb(217 138 22 / 0.08), transparent 55%),
+    color-mix(in srgb, var(--surface) 80%, transparent);
+  box-shadow: 0 1.2rem 3rem rgb(30 30 40 / 0.2);
+}
+.dock-item {
+  position: relative; display: grid; place-items: center;
+  width: 2.9rem; height: 2.9rem; padding: 0; border-radius: 50%;
+  color: var(--ink-2); background: transparent;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.dock-item svg { width: 21px; height: 21px; }
+.dock-item:hover, .dock-item:focus-visible { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); transform: scale(1.08); }
+.dock-item[aria-current] { background: var(--ink); color: var(--bg); }
+.dock-item[aria-current]:hover { background: var(--ink); color: var(--bg); }
+.dock-profile { padding: 0; }
+.dock-profile .face, .dock-profile .anon-avatar { width: 34px !important; height: 34px !important; }
+.dock-sep { width: 1.4rem; height: 1px; background: color-mix(in srgb, var(--ink) 14%, transparent); margin: 0.15rem 0; }
+.dock-signout:hover { color: var(--danger); background: var(--danger-soft); }
+.dock-badge {
+  position: absolute; top: 0.1rem; right: 0.05rem;
+  min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem;
+  border-radius: 999px; background: var(--reveal); color: #241503;
+  font-size: 0.68rem; font-weight: 750; line-height: 1.15rem; text-align: center;
+  border: 2px solid var(--surface);
+}
+.dock-tip {
+  position: absolute; left: calc(100% + 0.85rem); top: 50%;
+  transform: translateY(-50%) translateX(-0.35rem);
+  padding: 0.38rem 0.7rem; border-radius: 999px; white-space: nowrap;
+  background: var(--ink); color: var(--bg);
+  font-size: 0.8rem; font-weight: 620; letter-spacing: -0.01em;
+  opacity: 0; pointer-events: none;
+  transition: opacity 150ms ease, transform 150ms ease;
+  box-shadow: var(--shadow-sm); z-index: 46;
+}
+.dock-item:hover .dock-tip, .dock-item:focus-visible .dock-tip {
+  opacity: 1; transform: translateY(-50%) translateX(0);
+}
+@media (max-width: 55.99rem) {
+  .pane { padding-left: 0; padding-bottom: 5.2rem; }
+  .search-popup { left: 0.7rem; }
+  .dock {
+    left: 50%; top: auto; bottom: calc(0.7rem + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    grid-auto-flow: column; padding: 0.45rem 0.55rem;
+    animation: dock-in-mobile 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+  }
+  @keyframes dock-in-mobile {
+    from { opacity: 0; transform: translateX(-50%) translateY(0.7rem) scale(0.92); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  }
+  .dock-sep { width: 1px; height: 1.4rem; margin: 0 0.15rem; }
+  .dock-tip { left: 50%; top: auto; bottom: calc(100% + 0.7rem); transform: translateX(-50%) translateY(0.35rem); }
+  .dock-item:hover .dock-tip, .dock-item:focus-visible .dock-tip { transform: translateX(-50%) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .dock { animation: none; } }

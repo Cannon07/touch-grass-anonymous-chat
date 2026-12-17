@@ -4,7 +4,7 @@ import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
 import { detectCitySilently } from "./location.ts";
-import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, MenuIcon, SearchIcon } from "./Identity.tsx";
+import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, SearchIcon } from "./Identity.tsx";
 import { Avatar, Face, nameOf } from "./Face.tsx";
 import { Nearby } from "./Nearby.tsx";
 import { Search, ToLinkDialog } from "./Search.tsx";
@@ -39,7 +39,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   unread: number; refresh: number; goToChat: (id: string) => void; loadChats: () => void;
   onMe: (me: Me) => void; onLogOut: () => void; toLinkId: string | null;
 }) {
-  const [drawer, setDrawer] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
   const [query, setQuery] = useState("");
   const [popup, setPopup] = useState(false);
@@ -68,18 +67,14 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
   }, [query, q.length]);
 
   useEffect(() => {
-    if (!drawer && !popup) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setDrawer(false);
-      setPopup(false);
-    };
+    if (!popup) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPopup(false); };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [drawer, popup]);
+  }, [popup]);
 
   const closeSearch = () => { setQuery(""); setPopup(false); setPeople(null); };
-  const go = (hash: string) => { setDrawer(false); closeSearch(); location.hash = hash; };
+  const go = (hash: string) => { closeSearch(); location.hash = hash; };
   const tabs = [
     ["chats", "Chats", <ChatIcon key="chats" />],
     ["nearby", "Nearby", <CompassIcon key="nearby" />],
@@ -92,9 +87,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
     <main className={chatId ? "app in-chat" : "app"}>
       <div className="side">
         <header className="side-head">
-          <button type="button" className="icon-btn" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer((open) => !open)}>
-            <MenuIcon />
-          </button>
           <div className="search-bar">
             <SearchIcon />
             <input
@@ -108,6 +100,30 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
             )}
           </div>
         </header>
+
+        <nav className="dock" aria-label="Main menu">
+          <button type="button" className="dock-item dock-profile" aria-label={`${displayName} — Settings`}
+            onClick={() => go("/settings")}>
+            {me.profile.state === "verified" ? <Face person={me.profile} size={34} /> : <AnonymousAvatar name={me.username} size={34} />}
+            <span className="dock-tip" aria-hidden="true">{displayName}</span>
+          </button>
+          <span className="dock-sep" aria-hidden="true" />
+          {tabs.map(([key, label, icon]) => (
+            <button key={key} type="button" className="dock-item" aria-label={label}
+              aria-current={tab === key || (key === "nearby" && tab === "to") || (key === "settings" && tab === "you") ? "page" : undefined}
+              onClick={() => go(`/${key}`)}>
+              {icon}
+              {key === "chats" && unread > 0 && <b className="dock-badge" aria-label={`${unread} unread`}>{unread}</b>}
+              <span className="dock-tip" aria-hidden="true">{label}</span>
+            </button>
+          ))}
+          <span className="dock-sep" aria-hidden="true" />
+          <button type="button" className="dock-item dock-signout" aria-label="Sign out"
+            onClick={() => setConfirmOut(true)}>
+            <LogoutIcon />
+            <span className="dock-tip" aria-hidden="true">Sign out</span>
+          </button>
+        </nav>
 
         {popup && q && (
           <>
@@ -173,37 +189,6 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           )}
       </div>
 
-      <div className={drawer ? "drawer-wrap open" : "drawer-wrap"} aria-hidden={!drawer}>
-        <button type="button" className="drawer-backdrop" aria-label="Close menu" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
-        <nav className="drawer" aria-label="Main menu">
-          <button type="button" className="drawer-me" tabIndex={drawer ? 0 : -1} onClick={() => go("/settings")}>
-            {me.profile.state === "verified" ? <Face person={me.profile} size={40} /> : <AnonymousAvatar name={me.username} size={40} />}
-            <span>
-              <strong>{displayName}</strong>
-              <span>{me.profile.state === "verified" ? `@${me.username}` : "Anonymous nearby"}</span>
-            </span>
-          </button>
-          <div className="drawer-links">
-            {tabs.map(([key, label, icon]) => (
-              <button
-                key={key} type="button" tabIndex={drawer ? 0 : -1}
-                aria-current={tab === key || (key === "nearby" && tab === "to") || (key === "settings" && tab === "you") ? "page" : undefined}
-                onClick={() => go(`/${key}`)}
-              >
-                {icon}
-                <span>{label}</span>
-                {key === "chats" && unread > 0 && <b className="badge" aria-label={`${unread} unread`}>{unread}</b>}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button" className="drawer-signout" tabIndex={drawer ? 0 : -1}
-            onClick={() => { setDrawer(false); setConfirmOut(true); }}
-          >
-            <LogoutIcon /><span>Sign out</span>
-          </button>
-        </nav>
-      </div>
 
       {confirmOut && (
         <Dialog title="Sign out?" onClose={() => setConfirmOut(false)}>
