@@ -1158,3 +1158,9 @@ body {
   .app { padding: 0.55rem; gap: 0.3rem; grid-template-columns: 4.4rem var(--side-w, 22.4rem) 0.85rem 1fr; }
   .resize-handle { width: auto; margin: 0; }
 }
+
+/* Right side: no panel — pattern directly visible, bars float on it */
+.detail {
+  background: transparent; border: 0; box-shadow: none; border-radius: 0;
+}
+:root[data-theme="light"] .detail { box-shadow: none; }
