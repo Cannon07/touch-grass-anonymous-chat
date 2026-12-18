@@ -100,9 +100,10 @@ export const api = {
   search: (name: string) => post<SearchResults>("/search", { name }),
   matchContacts: (phones: string[]) => post<{ people: SearchResult[] }>("/contacts/match", { phones }),
   invitePhone: (phone: string, text: string) =>
-    post<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string }>("/contacts/invite", { phone, text }),
+    post<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string; nudged: boolean }>("/contacts/invite", { phone, text }),
   previewInvite: (token: string) => call<{ exists: boolean; claimed: boolean; senderName: string | null }>("GET", `/invites/${encodeURIComponent(token)}`),
   claimInvite: (token: string) => post<{ self: boolean; chatId: string | null }>(`/invites/${encodeURIComponent(token)}/claim`),
+  stopInvites: (token: string) => post<{ stopped: boolean }>(`/invites/stop/${encodeURIComponent(token)}`),
   byLink: (id: string) => call<{ person: SearchResult | null; isSelf: boolean }>("GET", `/to/${encodeURIComponent(id)}`),
   open: (t: Target, text: string) => post<{ chatId: string; sent: boolean }>(`/${t.kind}/${t.id}/chat`, { text }),
   chat: (id: string, step: "reveal" | "swap" | "offer") => post(`/chats/${id}/${step}`),

@@ -44,7 +44,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
   const [chosen, setChosen] = useState<SearchResult | null>(null);
   const [inviteTarget, setInviteTarget] = useState<UnmatchedContact | null>(null);
   const [inviteText, setInviteText] = useState("");
-  const [invited, setInvited] = useState<{ target: UnmatchedContact; token: string; senderName: string } | null>(null);
+  const [invited, setInvited] = useState<{ target: UnmatchedContact; token: string; senderName: string; nudged: boolean } | null>(null);
   const { busy, error, run } = useAction();
 
   const nav = typeof navigator !== "undefined" ? (navigator as NavigatorWithContacts) : null;
@@ -133,7 +133,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
         goToChat(res.chatId);
         return;
       }
-      setInvited({ target: inviteTarget, token: res.token, senderName: res.senderName });
+      setInvited({ target: inviteTarget, token: res.token, senderName: res.senderName, nudged: res.nudged });
       setInviteTarget(null);
       setInviteText("");
     });
@@ -268,8 +268,11 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
         </Dialog>
       )}
       {invited && (
-        <Dialog title="Message waiting for them" onClose={() => setInvited(null)}>
-          <p>Saved as <strong>{invited.senderName}</strong>. Nothing was sent from your phone number. As soon as they join Touch Grass with {invited.target.phone}, your message will show up in their Chats.</p>
+        <Dialog title={invited.nudged ? "Anonymous nudge sent" : "Message waiting for them"} onClose={() => setInvited(null)}>
+          <p>{invited.nudged
+            ? <>Saved as <strong>{invited.senderName}</strong>, and Touch Grass sent them an anonymous WhatsApp ping without sharing your phone number.</>
+            : <>Saved as <strong>{invited.senderName}</strong>. Nothing was sent from your phone number. As soon as they join Touch Grass with {invited.target.phone}, your message will show up in their Chats.</>
+          }</p>
           <div className="invite-actions">
             <button
               type="button"
@@ -367,6 +370,21 @@ export function InviteClaimDialog({ token, goToChat, onClose }: { token: string;
         ? "You wrote this invite message. Your contact will see it once they sign up."
         : "This invite link isn't active or has already been opened.")}</p>
       <button className="main" onClick={onClose}>Got it</button>
+    </Dialog>
+  );
+}
+
+export function StopNudgesDialog({ token, onClose }: { token: string; onClose: () => void }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    void api.stopInvites(token).then(() => setDone(true), () => setDone(true));
+  }, [token]);
+  return (
+    <Dialog title="WhatsApp nudges stopped" onClose={onClose}>
+      <p>{done
+        ? "You will not receive any more Touch Grass WhatsApp pings on this number."
+        : "Updating your preference…"}</p>
+      <button className="main" onClick={onClose}>Done</button>
     </Dialog>
   );
 }

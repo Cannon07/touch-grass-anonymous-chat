@@ -22,6 +22,9 @@ export const config = {
    * the server can then sign in as anyone, so this can't be turned on in production.
    */
   skipLoginCode: !production && process.env.SKIP_LOGIN_CODE === "1",
+  evolutionUrl: (process.env.EVOLUTION_API_URL ?? "").replace(/\/+$/, ""),
+  evolutionKey: process.env.EVOLUTION_API_KEY ?? "",
+  publicWebUrl: (process.env.PUBLIC_WEB_URL || process.env.WEB_ORIGIN || "https://touch-grass.deployinn.com").replace(/\/+$/, ""),
 };
 
 /**

@@ -7,7 +7,7 @@ import { detectCitySilently } from "./location.ts";
 import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, SearchIcon } from "./Identity.tsx";
 import { Avatar, Face, nameOf } from "./Face.tsx";
 import { Nearby } from "./Nearby.tsx";
-import { InviteClaimDialog, Search, ToLinkDialog } from "./Search.tsx";
+import { InviteClaimDialog, Search, StopNudgesDialog, ToLinkDialog } from "./Search.tsx";
 import { Age, NameSetup, Refused, SignIn } from "./SignUp.tsx";
 import { Dialog, Toast } from "./ui.tsx";
 import { Write } from "./Write.tsx";
@@ -347,10 +347,12 @@ export function App() {
     );
   }
 
+  const stopToken = tab === "stop" ? subId : null;
   const devTools = session.state === "in" ? session.me.devTools : import.meta.env.DEV || location.hostname.endsWith(".deployinn.com");
   return (
     <Toast value={showToast}>
       {screen()}
+      {stopToken && <StopNudgesDialog token={stopToken} onClose={() => { location.hash = ""; }} />}
       <div className="toast" role="status">{toast && <span>{toast.text}</span>}</div>
       {devTools && <Dev />}
     </Toast>

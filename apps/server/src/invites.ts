@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createOneOffAlias, hash, normalisePhone } from "./accounts.ts";
 import type { Chats } from "./chats.ts";
-import { rules } from "./config.ts";
+import { config, rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
 import type { Hub } from "./hub.ts";
@@ -37,7 +37,7 @@ export class Invites {
     senderAccountId: string,
     rawPhone: string,
     text: string,
-  ): Promise<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string }> {
+  ): Promise<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string; nudged: boolean }> {
     const phone = normalisePhone(rawPhone);
     screen(text);
     const phoneHmac = hash("phone", phone);
@@ -56,7 +56,7 @@ export class Invites {
       return { status: "opened", ...opened };
     }
 
-    return this.#sql.begin(async (tx) => {
+    const created = await this.#sql.begin(async (tx) => {
       const [existing] = await tx<{ id: string; token: string; alias_name: string }[]>`
         select i.id, i.token, al.name as alias_name
         from identity.invites i
@@ -67,7 +67,7 @@ export class Invites {
         limit 1`;
       if (existing) {
         await tx`update identity.invites set opening_text = ${text} where id = ${existing.id}`;
-        return { status: "invited", token: existing.token, senderName: existing.alias_name };
+        return { token: existing.token, senderName: existing.alias_name, isNew: false };
       }
 
       if (!(await withinLimit(tx, senderAccountId, "opening:search", rules.searchRequestsPerDay, 24))) {
@@ -79,8 +79,13 @@ export class Invites {
       await tx`
         insert into identity.invites (token, sender_account_id, sender_alias_id, recipient_phone_hmac, opening_text)
         values (${token}, ${senderAccountId}, ${alias.id}, ${phoneHmac}, ${text})`;
-      return { status: "invited", token, senderName: alias.name };
+      return { token, senderName: alias.name, isNew: true };
     });
+
+    const nudged = created.isNew
+      ? await this.#maybeSendWhatsAppNudge(phone, phoneHmac, created.token, created.senderName)
+      : false;
+    return { status: "invited", token: created.token, senderName: created.senderName, nudged };
   }
 
   /** Safe public metadata for an invite link before sign-in (never reveals the opening message). */
@@ -95,6 +100,13 @@ export class Invites {
       claimed: Boolean(row?.claimed),
       senderName: row?.alias_name ?? null,
     };
+  }
+
+  /** Marks a phone number as opted out of Touch Grass WhatsApp nudges via opaque token. */
+  async optOut(optoutToken: string): Promise<boolean> {
+    const rows = await this.#sql`
+      update identity.nudge_limits set opted_out = true where optout_token = ${optoutToken} returning 1`;
+    return rows.length > 0;
   }
 
   /** Materializes any unclaimed invites targeting this newly registered / logged-in account's phone number. */
@@ -159,6 +171,48 @@ export class Invites {
     return { self: result.self, chatId: result.chatId };
   }
 
+  async #maybeSendWhatsAppNudge(phone: string, phoneHmac: Buffer, token: string, senderName: string): Promise<boolean> {
+    if (!config.evolutionUrl || !config.evolutionKey) return false;
+    const optoutToken = randomBytes(9).toString("base64url");
+    const [slot] = await this.#sql<{ optout_token: string }[]>`
+      insert into identity.nudge_limits (phone_hmac, optout_token, last_nudged_at)
+      values (${phoneHmac}, ${optoutToken}, now())
+      on conflict (phone_hmac) do update set last_nudged_at = now()
+      where not identity.nudge_limits.opted_out
+        and (identity.nudge_limits.last_nudged_at is null
+          or identity.nudge_limits.last_nudged_at < now() - interval '30 days')
+      returning optout_token`;
+    if (!slot) return false;
+
+    const text = [
+      `Someone who knows you left an anonymous 1-message hello on Touch Grass (as ${senderName}).`,
+      "",
+      "Open to read or reply silently (they will never know if you ignore it):",
+      `${config.publicWebUrl}/#/i/${token}`,
+      "",
+      `Stop messages from Touch Grass: ${config.publicWebUrl}/#/stop/${slot.optout_token}`,
+    ].join("\n");
+
+    try {
+      const res = await fetch(`${config.evolutionUrl}/send/text`, {
+        method: "POST",
+        headers: { apikey: config.evolutionKey, "content-type": "application/json" },
+        body: JSON.stringify({ number: phone.replace(/^\+/, ""), text }),
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!res.ok) {
+        await this.#sql`update identity.nudge_limits set last_nudged_at = null where phone_hmac = ${phoneHmac}`;
+        console.error(`Evolution nudge failed with HTTP ${res.status}`);
+        return false;
+      }
+      return true;
+    } catch {
+      await this.#sql`update identity.nudge_limits set last_nudged_at = null where phone_hmac = ${phoneHmac}`;
+      console.error("Evolution nudge request failed");
+      return false;
+    }
+  }
+
   async #materialize(
     tx: Db,
     inv: InviteRow,
@@ -191,7 +245,7 @@ export class Invites {
             (${chatId}, ${recipientProfileAliasId}, ${null}, false, ${blocked})`;
         await tx`
           insert into chat.messages (chat_id, alias_id, seq, body, withheld)
-          values (${chatId}, ${inv.sender_alias_id}, 1, ${inv.opening_text}, ${blocked})`;
+          values (${chatId}, ${inv.sender_alias_id}, 1, ${inviteText(inv.opening_text)}, ${blocked})`;
       } else {
         const [fallback] = await tx<{ id: string }[]>`
           select id from chat.chats where pair_key = any(${keys}) order by created_at limit 1`;
@@ -207,3 +261,5 @@ export class Invites {
     return { chatId, blocked };
   }
 }
+
+const inviteText = (text: string) => text;

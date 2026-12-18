@@ -293,6 +293,10 @@ export async function buildApp(sql: Sql, options: Options) {
     const { token } = z.object({ token: z.string().trim().min(4).max(64) }).parse(req.params);
     return invites.claimByToken(account, token);
   });
+  app.post("/api/invites/stop/:token", async (req) => {
+    const { token } = z.object({ token: z.string().trim().min(4).max(64) }).parse(req.params);
+    return { stopped: await invites.optOut(token) };
+  });
   app.get("/api/to/:id", async (req) => {
     const account = await who(req);
     const { id } = z.object({ id: z.string().trim().min(1).max(64) }).parse(req.params);
