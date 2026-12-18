@@ -3,7 +3,7 @@ import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
-import { ABOUT_MAX, CITY_MAX, HANDLE_MAX, MESSAGE_MAX, OPENING_MAX, PHOTO_MAX_BYTES, REAL_NAME_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
+import { ABOUT_MAX, CITY_MAX, HANDLE_MAX, MESSAGE_MAX, NUDGE_TEMPLATE_MAX, OPENING_MAX, OTP_TEMPLATE_MAX, PHOTO_MAX_BYTES, REAL_NAME_MAX, REPORT_REASONS, STATUS_MAX, type ReportReason } from "@touch-grass/shared";
 import * as accounts from "./accounts.ts";
 import { Chats } from "./chats.ts";
 import { config, rules } from "./config.ts";
@@ -19,7 +19,7 @@ import { byLink, matchContacts, search } from "./search.ts";
 const SESSION = "tg_session";
 
 export interface Options {
-  sendCode: (phone: string, code: string) => void;
+  sendCode: (phone: string, code: string) => void | Promise<void>;
   devTools?: boolean;
   skipLoginCode?: boolean;
 }
@@ -119,7 +119,7 @@ export async function buildApp(sql: Sql, options: Options) {
       return signIn(reply, token).send({ signedIn: true, deviceToken: token });
     }
     limitIp(req.ip);
-    options.sendCode(phone, await accounts.requestCode(sql, phone));
+    await options.sendCode(phone, await accounts.requestCode(sql, phone));
     return { signedIn: false };
   });
   app.post("/api/login/verify", async (req, reply) => {
@@ -388,6 +388,19 @@ export async function buildApp(sql: Sql, options: Options) {
     }
     reply.setCookie(ADMIN_COOKIE, key, { ...cookieOptions, maxAge: rules.sessionDays * 86_400 });
     return accounts.getMe(sql, account, true);
+  });
+  app.get("/api/admin/settings", async (req) => {
+    await requireAdmin(req);
+    return invites.getSettings();
+  });
+  app.put("/api/admin/settings", async (req) => {
+    await requireAdmin(req);
+    const body = z.object({
+      autoApproveNudges: z.boolean().optional(),
+      nudgeTemplate: z.string().trim().min(1).max(NUDGE_TEMPLATE_MAX).optional(),
+      otpTemplate: z.string().trim().min(1).max(OTP_TEMPLATE_MAX).optional(),
+    }).parse(req.body);
+    return invites.updateSettings(body);
   });
   app.get("/api/admin/nudges", async (req) => {
     await requireAdmin(req);

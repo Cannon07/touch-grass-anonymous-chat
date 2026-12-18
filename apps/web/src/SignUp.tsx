@@ -53,7 +53,7 @@ export function SignIn({ onDone }: { onDone: () => void }) {
             <strong>{inviteSender}</strong> left an anonymous first message for you. Sign in to read it and reply.
           </p>
         )}
-        <p className="hint">We'll text you a code. Your number is never shown to anyone.</p>
+        <p className="hint">We'll send a code on WhatsApp. Your number is never shown to anyone.</p>
         <form onSubmit={submit}>
           <label className="phone-field">
             <span aria-hidden="true">+91</span>

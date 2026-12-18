@@ -3,7 +3,6 @@ import type { Chat, DistanceBand, Me, SearchResult } from "@touch-grass/shared";
 import { Admin } from "./Admin.tsx";
 import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
-import { Dev } from "./Dev.tsx";
 import { detectCitySilently } from "./location.ts";
 import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, SearchIcon, ShieldIcon } from "./Identity.tsx";
 import { Avatar, Face, nameOf } from "./Face.tsx";
@@ -353,13 +352,11 @@ export function App() {
   }
 
   const stopToken = tab === "stop" ? subId : null;
-  const devTools = session.state === "in" ? session.me.devTools : import.meta.env.DEV || location.hostname.endsWith(".deployinn.com");
   return (
     <Toast value={showToast}>
       {screen()}
       {stopToken && <StopNudgesDialog token={stopToken} onClose={() => { location.hash = ""; }} />}
       <div className="toast" role="status">{toast && <span>{toast.text}</span>}</div>
-      {devTools && <Dev />}
     </Toast>
   );
 }

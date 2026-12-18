@@ -1,5 +1,5 @@
 const production = process.env.NODE_ENV === "production";
-const devTools = (!production && process.env.DEV_TOOLS !== "0") || process.env.DEV_TOOLS === "1";
+const devTools = process.env.DEV_TOOLS === "1";
 
 function required(name: string, localDefault: string): string {
   const value = process.env[name];

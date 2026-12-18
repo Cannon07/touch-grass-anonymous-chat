@@ -1,10 +1,11 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
-import type { AdminNudge } from "@touch-grass/shared";
+import { DEFAULT_NUDGE_TEMPLATE, DEFAULT_OTP_TEMPLATE, type AdminNudge, type AdminSettings } from "@touch-grass/shared";
 import { createOneOffAlias, hash, normalisePhone } from "./accounts.ts";
 import type { Chats } from "./chats.ts";
 import { config, rules } from "./config.ts";
 import type { Db, Sql } from "./db.ts";
 import { UserError } from "./errors.ts";
+import { sendEvolutionText } from "./evolution.ts";
 import type { Hub } from "./hub.ts";
 import { withinLimit } from "./limits.ts";
 import { screen } from "./screen.ts";
@@ -47,6 +48,12 @@ function maskPhone(phone: string): string {
   return `${phone.slice(0, 3)}${"*".repeat(Math.max(2, phone.length - 7))}${phone.slice(-4)}`;
 }
 
+function renderTemplate(template: string, vars: Record<string, string>): string {
+  let out = template;
+  for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{{${k}}}`, v);
+  return out;
+}
+
 export class Invites {
   #sql: Sql;
   #hub: Hub;
@@ -58,7 +65,46 @@ export class Invites {
     this.#chats = chats;
   }
 
-  /** Creates a pending anonymous opening message for an unregistered phone number (queued for admin nudge approval), or opens a chat if already joined. */
+  /** Returns admin moderation settings, falling back to default templates when unset. */
+  async getSettings(): Promise<AdminSettings> {
+    const [row] = await this.#sql<{ auto_approve_nudges: boolean; nudge_template: string; otp_template: string }[]>`
+      select auto_approve_nudges, nudge_template, otp_template
+      from identity.admin_settings
+      where id = 1`;
+    return {
+      autoApproveNudges: Boolean(row?.auto_approve_nudges),
+      nudgeTemplate: row?.nudge_template || DEFAULT_NUDGE_TEMPLATE,
+      otpTemplate: row?.otp_template || DEFAULT_OTP_TEMPLATE,
+    };
+  }
+
+  /** Updates admin auto-approve mode and/or WhatsApp nudge/OTP templates. */
+  async updateSettings(patch: Partial<AdminSettings>): Promise<AdminSettings> {
+    const current = await this.getSettings();
+    const autoApproveNudges = patch.autoApproveNudges ?? current.autoApproveNudges;
+    const nudgeTemplate = patch.nudgeTemplate !== undefined ? patch.nudgeTemplate.trim() : current.nudgeTemplate;
+    const otpTemplate = patch.otpTemplate !== undefined ? patch.otpTemplate.trim() : current.otpTemplate;
+
+    if (!nudgeTemplate.includes("{{link}}")) {
+      throw new UserError(422, "missing_link_placeholder", "Include {{link}} so the nudge message has an invite link.");
+    }
+    if (!otpTemplate.includes("{{code}}")) {
+      throw new UserError(422, "missing_code_placeholder", "Include {{code}} so the login message has the verification code.");
+    }
+
+    await this.#sql`
+      insert into identity.admin_settings (id, auto_approve_nudges, nudge_template, otp_template, updated_at)
+      values (1, ${autoApproveNudges}, ${nudgeTemplate}, ${otpTemplate}, now())
+      on conflict (id) do update set
+        auto_approve_nudges = excluded.auto_approve_nudges,
+        nudge_template = excluded.nudge_template,
+        otp_template = excluded.otp_template,
+        updated_at = now()`;
+
+    return { autoApproveNudges, nudgeTemplate, otpTemplate };
+  }
+
+  /** Creates an anonymous opening message for an unregistered phone number (sent right away if auto-approve is on, otherwise queued for admin approval), or opens a chat if already joined. */
   async create(
     senderAccountId: string,
     rawPhone: string,
@@ -84,7 +130,7 @@ export class Invites {
     }
 
     const created = await this.#sql.begin(async (tx) => {
-      const [existing] = await tx<{ id: string; token: string; alias_name: string; nudge_status: string }[]>`
+      const [existing] = await tx<{ id: string; token: string; alias_name: string; nudge_status: AdminNudge["status"] }[]>`
         select i.id, i.token, al.name as alias_name, i.nudge_status
         from identity.invites i
         join identity.aliases al on al.id = i.sender_alias_id
@@ -93,10 +139,17 @@ export class Invites {
           and i.claimed_at is null
         limit 1`;
       if (existing) {
-        if (existing.nudge_status === "pending" || existing.nudge_status === "failed") {
+        const deliverable = existing.nudge_status === "pending" || existing.nudge_status === "failed";
+        if (deliverable) {
           await tx`update identity.invites set opening_text = ${text}, recipient_phone_enc = ${phoneEnc} where id = ${existing.id}`;
         }
-        return { token: existing.token, senderName: existing.alias_name, queued: existing.nudge_status === "pending" };
+        return {
+          id: existing.id,
+          token: existing.token,
+          senderName: existing.alias_name,
+          deliverable,
+          queued: existing.nudge_status === "pending",
+        };
       }
 
       if (!(await withinLimit(tx, senderAccountId, "opening:search", rules.searchRequestsPerDay, 24))) {
@@ -105,11 +158,32 @@ export class Invites {
 
       const alias = await createOneOffAlias(tx, senderAccountId);
       const token = randomBytes(9).toString("base64url");
-      await tx`
+      const [inserted] = await tx<{ id: string }[]>`
         insert into identity.invites (token, sender_account_id, sender_alias_id, recipient_phone_hmac, recipient_phone_enc, nudge_status, opening_text)
-        values (${token}, ${senderAccountId}, ${alias.id}, ${phoneHmac}, ${phoneEnc}, 'pending', ${text})`;
-      return { token, senderName: alias.name, queued: true };
+        values (${token}, ${senderAccountId}, ${alias.id}, ${phoneHmac}, ${phoneEnc}, 'pending', ${text})
+        returning id`;
+      return { id: inserted!.id, token, senderName: alias.name, deliverable: true, queued: true };
     });
+
+    if (created.deliverable) {
+      const settings = await this.getSettings();
+      if (settings.autoApproveNudges) {
+        const delivery = await this.#deliverNudge({
+          id: created.id,
+          token: created.token,
+          sender_alias_name: created.senderName,
+          recipient_phone_hmac: phoneHmac,
+          recipient_phone_enc: phoneEnc,
+        }, settings.nudgeTemplate);
+        return {
+          status: "invited",
+          token: created.token,
+          senderName: created.senderName,
+          nudged: delivery.status === "sent",
+          queued: false,
+        };
+      }
+    }
 
     return { status: "invited", token: created.token, senderName: created.senderName, nudged: false, queued: created.queued };
   }
@@ -187,32 +261,50 @@ export class Invites {
       await this.#sql`update identity.invites set nudge_status = 'failed', nudge_error = 'No encrypted phone payload available' where id = ${id}`;
       throw new UserError(409, "no_phone", "Phone payload is no longer available for this invite.");
     }
+
+    const settings = await this.getSettings();
+    const res = await this.#deliverNudge(inv, settings.nudgeTemplate);
+    if (res.status === "failed") {
+      throw new UserError(res.httpStatus ?? 502, res.code ?? "evolution_failed", res.error ?? "Could not send WhatsApp nudge.");
+    }
+    return { status: res.status, error: res.error };
+  }
+
+  async #deliverNudge(
+    inv: Pick<InviteRow, "id" | "token" | "sender_alias_name" | "recipient_phone_hmac" | "recipient_phone_enc">,
+    nudgeTemplate: string,
+  ): Promise<{ status: AdminNudge["status"]; error: string | null; httpStatus?: number; code?: string }> {
     if (!config.evolutionUrl || !config.evolutionKey) {
       const msg = "Evolution API URL/key is not configured on the server.";
-      await this.#sql`update identity.invites set nudge_status = 'failed', nudge_error = ${msg} where id = ${id}`;
-      throw new UserError(503, "no_evolution", msg);
+      await this.#sql`update identity.invites set nudge_status = 'failed', nudge_error = ${msg} where id = ${inv.id}`;
+      return { status: "failed", error: msg, httpStatus: 503, code: "no_evolution" };
+    }
+    if (!inv.recipient_phone_enc) {
+      const msg = "No encrypted phone payload available";
+      await this.#sql`update identity.invites set nudge_status = 'failed', nudge_error = ${msg} where id = ${inv.id}`;
+      return { status: "failed", error: msg, httpStatus: 409, code: "no_phone" };
     }
 
     const phone = decryptPhone(inv.recipient_phone_enc);
-    const outcome = await this.#sendEvolutionNudge(phone, inv.recipient_phone_hmac, inv.token, inv.sender_alias_name);
+    const outcome = await this.#sendEvolutionNudge(phone, inv.recipient_phone_hmac, inv.token, inv.sender_alias_name, nudgeTemplate);
 
     if (outcome.outcome === "sent") {
       await this.#sql`
         update identity.invites
         set nudge_status = 'sent', recipient_phone_enc = null, decided_at = now(), nudge_error = null
-        where id = ${id}`;
+        where id = ${inv.id}`;
       return { status: "sent", error: null };
     }
     if (outcome.outcome === "skipped") {
       await this.#sql`
         update identity.invites
         set nudge_status = 'skipped', recipient_phone_enc = null, decided_at = now(), nudge_error = ${outcome.reason}
-        where id = ${id}`;
+        where id = ${inv.id}`;
       return { status: "skipped", error: outcome.reason };
     }
     await this.#sql`
-      update identity.invites set nudge_status = 'failed', nudge_error = ${outcome.reason} where id = ${id}`;
-    throw new UserError(502, "evolution_failed", outcome.reason);
+      update identity.invites set nudge_status = 'failed', nudge_error = ${outcome.reason} where id = ${inv.id}`;
+    return { status: "failed", error: outcome.reason, httpStatus: 502, code: "evolution_failed" };
   }
 
   /** Safe public metadata for an invite link before sign-in (never reveals the opening message). */
@@ -303,6 +395,7 @@ export class Invites {
     phoneHmac: Buffer,
     token: string,
     senderName: string,
+    nudgeTemplate: string,
   ): Promise<{ outcome: "sent" } | { outcome: "skipped" | "failed"; reason: string }> {
     const optoutToken = randomBytes(9).toString("base64url");
     const [slot] = await this.#sql<{ optout_token: string }[]>`
@@ -317,31 +410,17 @@ export class Invites {
       return { outcome: "skipped", reason: "Recipient opted out or was already nudged within the last 30 days." };
     }
 
-    const text = [
-      `Someone who knows you left an anonymous 1-message hello on Touch Grass (as ${senderName}).`,
-      "",
-      "Open to read or reply silently (they will never know if you ignore it):",
-      `${config.publicWebUrl}/#/i/${token}`,
-      "",
-      `Stop messages from Touch Grass: ${config.publicWebUrl}/#/stop/${slot.optout_token}`,
-    ].join("\n");
+    const link = `${config.publicWebUrl}/#/i/${token}`;
+    const stop = `${config.publicWebUrl}/#/stop/${slot.optout_token}`;
+    let text = renderTemplate(nudgeTemplate || DEFAULT_NUDGE_TEMPLATE, { link, sender: senderName, stop });
+    if (!text.includes(link)) text = `${text}\n\n${link}`;
 
-    try {
-      const res = await fetch(`${config.evolutionUrl}/send/text`, {
-        method: "POST",
-        headers: { apikey: config.evolutionKey, "content-type": "application/json" },
-        body: JSON.stringify({ number: phone.replace(/^\+/, ""), text }),
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (!res.ok) {
-        await this.#sql`update identity.nudge_limits set last_nudged_at = null where phone_hmac = ${phoneHmac}`;
-        return { outcome: "failed", reason: `Evolution responded with HTTP ${res.status}.` };
-      }
-      return { outcome: "sent" };
-    } catch {
+    const sent = await sendEvolutionText(phone, text);
+    if (!sent.ok) {
       await this.#sql`update identity.nudge_limits set last_nudged_at = null where phone_hmac = ${phoneHmac}`;
-      return { outcome: "failed", reason: "Could not reach Evolution API." };
+      return { outcome: "failed", reason: sent.reason };
     }
+    return { outcome: "sent" };
   }
 
   async #materialize(

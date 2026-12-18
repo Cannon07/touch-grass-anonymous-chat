@@ -1,4 +1,4 @@
-import type { AdminChatMessage, AdminChatSummary, AdminNudge, ApiError, Chat, Me, Message, Nearby, ReportReason, SearchResult, SearchResults, ServerEvent } from "@touch-grass/shared";
+import type { AdminChatMessage, AdminChatSummary, AdminNudge, AdminSettings, ApiError, Chat, Me, Message, Nearby, ReportReason, SearchResult, SearchResults, ServerEvent } from "@touch-grass/shared";
 
 /** A failure with a message that can be shown as it is. */
 export class Failure extends Error {
@@ -103,6 +103,8 @@ export const api = {
     post<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string; nudged: boolean; queued?: boolean }>("/contacts/invite", { phone, text }),
   admin: {
     unlock: (key: string) => post<Me>("/admin/unlock", { key }),
+    settings: () => call<AdminSettings>("GET", "/admin/settings"),
+    saveSettings: (body: Partial<AdminSettings>) => call<AdminSettings>("PUT", "/admin/settings", body),
     nudges: () => call<{ nudges: AdminNudge[] }>("GET", "/admin/nudges"),
     decideNudge: (id: string, action: "accept" | "reject") =>
       post<{ status: AdminNudge["status"]; error: string | null }>(`/admin/nudges/${id}/${action}`),

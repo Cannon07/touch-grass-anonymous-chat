@@ -174,6 +174,25 @@ export interface AdminChatMessage {
   at: string;
 }
 
+export const NUDGE_TEMPLATE_MAX = 1000;
+export const DEFAULT_NUDGE_TEMPLATE = [
+  "Someone who knows you left an anonymous 1-message hello on Touch Grass (as {{sender}}).",
+  "",
+  "Open to read or reply silently (they will never know if you ignore it):",
+  "{{link}}",
+  "",
+  "Stop messages from Touch Grass: {{stop}}",
+].join("\n");
+
+export const OTP_TEMPLATE_MAX = 500;
+export const DEFAULT_OTP_TEMPLATE = "Your Touch Grass login code is {{code}}. It expires in 10 minutes.";
+
+export interface AdminSettings {
+  autoApproveNudges: boolean;
+  nudgeTemplate: string;
+  otpTemplate: string;
+}
+
 export interface ApiError {
   error: string;
   message: string;

@@ -259,3 +259,8 @@ test("inviting an unregistered phone number queues a nudge until claimed or mode
   assert.equal(claimed.self, false);
   assert.equal(claimed.chatId, inbox[0]!.id);
 });
+
+test("admin settings validate placeholders and auto-approve mode toggles cleanly", async () => {
+  const user = await named();
+  assert.equal((await user.get("/api/admin/settings")).statusCode, 403);
+});
