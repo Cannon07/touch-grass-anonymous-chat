@@ -44,7 +44,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
   const [chosen, setChosen] = useState<SearchResult | null>(null);
   const [inviteTarget, setInviteTarget] = useState<UnmatchedContact | null>(null);
   const [inviteText, setInviteText] = useState("");
-  const [invited, setInvited] = useState<{ target: UnmatchedContact; token: string; senderName: string; nudged: boolean } | null>(null);
+  const [invited, setInvited] = useState<{ target: UnmatchedContact; token: string; senderName: string; nudged: boolean; queued?: boolean } | null>(null);
   const { busy, error, run } = useAction();
 
   const nav = typeof navigator !== "undefined" ? (navigator as NavigatorWithContacts) : null;
@@ -133,7 +133,7 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
         goToChat(res.chatId);
         return;
       }
-      setInvited({ target: inviteTarget, token: res.token, senderName: res.senderName, nudged: res.nudged });
+      setInvited({ target: inviteTarget, token: res.token, senderName: res.senderName, nudged: res.nudged, queued: res.queued });
       setInviteTarget(null);
       setInviteText("");
     });
@@ -268,10 +268,12 @@ export function Search({ linkId, goToChat }: { linkId: string; goToChat: (id: st
         </Dialog>
       )}
       {invited && (
-        <Dialog title={invited.nudged ? "Anonymous nudge sent" : "Message waiting for them"} onClose={() => setInvited(null)}>
+        <Dialog title={invited.nudged ? "Anonymous nudge sent" : invited.queued ? "Queued for anonymous nudge" : "Message waiting for them"} onClose={() => setInvited(null)}>
           <p>{invited.nudged
             ? <>Saved as <strong>{invited.senderName}</strong>, and Touch Grass sent them an anonymous WhatsApp ping without sharing your phone number.</>
-            : <>Saved as <strong>{invited.senderName}</strong>. Nothing was sent from your phone number. As soon as they join Touch Grass with {invited.target.phone}, your message will show up in their Chats.</>
+            : invited.queued
+              ? <>Saved as <strong>{invited.senderName}</strong>. Your message is queued for admin nudge approval, and will also appear automatically in their Chats if they join with {invited.target.phone} first.</>
+              : <>Saved as <strong>{invited.senderName}</strong>. Nothing was sent from your phone number. As soon as they join Touch Grass with {invited.target.phone}, your message will show up in their Chats.</>
           }</p>
           <div className="invite-actions">
             <button

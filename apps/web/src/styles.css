@@ -1485,3 +1485,18 @@ body {
 .receiver-nudge { justify-content: space-between; flex-wrap: wrap; gap: 0.55rem; }
 .receiver-tip { margin-top: 0.2rem; }
 .receiver-tip a { color: var(--reveal); font-weight: 600; text-decoration: underline; }
+.admin { padding-bottom: 2rem; }
+.admin-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }
+.admin-tabs { display: flex; gap: 0.5rem; padding: 0 1.25rem 0.75rem; }
+.admin-unlock { margin: 0.5rem 1.25rem; display: grid; gap: 0.75rem; }
+.admin-list { display: grid; gap: 0.65rem; padding: 0 1.25rem 1.5rem; }
+.admin-list h2 { margin-top: 0.5rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
+.admin-empty { padding: 0.4rem 0; }
+.admin-card, .admin-transcript, .admin-chat-row { display: grid; gap: 0.55rem; text-align: left; }
+.admin-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.admin-meta span { font-size: 0.78rem; color: var(--ink-2); }
+.admin-quote { padding: 0.6rem 0.75rem; border-radius: 0.75rem; background: var(--surface-2); white-space: pre-wrap; }
+.muted-card { opacity: 0.72; }
+.admin-msgs { display: grid; gap: 0.55rem; max-height: 24rem; overflow-y: auto; padding-top: 0.25rem; }
+.admin-msg { padding: 0.55rem 0.75rem; border-radius: 0.75rem; background: var(--surface-2); display: grid; gap: 0.25rem; }
+.admin-chat-row:hover { border-color: var(--anon); }

@@ -42,6 +42,7 @@ export type Me =
       visibleFrom: string | null;
       profile: Profile;
       devTools: boolean;
+      isAdmin?: boolean;
     };
 
 /** Your own real-name profile. */
@@ -140,6 +141,38 @@ export const TEST_ACCOUNTS = [
 ] as const;
 /** Where they are: London. */
 export const TEST_CITY = "London";
+
+export interface AdminNudge {
+  id: string;
+  token: string;
+  senderName: string;
+  senderRealName: string | null;
+  maskedPhone: string;
+  openingText: string;
+  status: "pending" | "sent" | "rejected" | "skipped" | "failed";
+  error: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface AdminChatSummary {
+  id: string;
+  kind: "nearby" | "search";
+  state: "requested" | "ignored" | "accepted";
+  senderLabel: string;
+  recipientLabel: string;
+  messageCount: number;
+  lastText: string;
+  lastAt: string;
+}
+
+export interface AdminChatMessage {
+  id: string;
+  senderLabel: string;
+  text: string;
+  withheld: boolean;
+  at: string;
+}
 
 export interface ApiError {
   error: string;

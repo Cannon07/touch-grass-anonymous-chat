@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
@@ -140,6 +140,23 @@ export async function buildApp(sql: Sql, options: Options) {
     signIn(reply, token);
     return { deviceToken: token };
   });
+  const ADMIN_COOKIE = "tg_admin";
+  const sha = (v: string) => createHash("sha256").update(v).digest();
+  const keyMatches = (candidate: unknown): boolean =>
+    Boolean(config.adminKey && typeof candidate === "string" && timingSafeEqual(sha(candidate), sha(config.adminKey)));
+
+  async function hasAdminAccess(req: FastifyRequest, accountId: string): Promise<boolean> {
+    if (keyMatches(req.cookies[ADMIN_COOKIE]) || keyMatches(req.headers["x-admin-key"])) return true;
+    return accounts.isPhoneAdmin(sql, accountId);
+  }
+  async function requireAdmin(req: FastifyRequest): Promise<string> {
+    const accountId = await who(req);
+    if (!(await hasAdminAccess(req, accountId))) throw new UserError(403, "forbidden", "Admin access required.");
+    return accountId;
+  }
+  const meFor = async (req: FastifyRequest, accountId: string) =>
+    accounts.getMe(sql, accountId, await hasAdminAccess(req, accountId));
+
   app.post("/api/logout", async (req, reply) => {
     const account = await who(req);
     const cookieToken = req.cookies[SESSION];
@@ -147,7 +164,7 @@ export async function buildApp(sql: Sql, options: Options) {
     if (cookieToken) await accounts.endSession(sql, cookieToken);
     if (headerToken && headerToken !== cookieToken) await accounts.endSession(sql, headerToken);
     hub.disconnect(account);
-    return reply.clearCookie(SESSION, cookieOptions).code(204).send();
+    return reply.clearCookie(SESSION, cookieOptions).clearCookie(ADMIN_COOKIE, cookieOptions).code(204).send();
   });
 
   // You
@@ -155,7 +172,7 @@ export async function buildApp(sql: Sql, options: Options) {
   app.get("/", async () => ({ ok: true }));
   app.get("/api/health", async () => ({ ok: true }));
 
-  app.get("/api/me", async (req, reply) => accounts.getMe(sql, await who(req, reply)));
+  app.get("/api/me", async (req, reply) => meFor(req, await who(req, reply)));
   app.delete("/api/account", async (req, reply) => {
     const account = await who(req, reply);
     const removed = await sql.begin(async (tx) => {
@@ -235,7 +252,7 @@ export async function buildApp(sql: Sql, options: Options) {
     }).parse(req.body);
     await accounts.completeOnboarding(sql, account, body);
     await invites.claimForAccount(account);
-    return accounts.getMe(sql, account);
+    return meFor(req, account);
   });
   app.post("/api/me/verify", async (req) => {
     const account = await who(req);
@@ -359,6 +376,38 @@ export async function buildApp(sql: Sql, options: Options) {
     const { reason, note } = reportBody.parse(req.body);
     await chats.reportFromChat(await who(req), byId.parse(req.params).id, reason, note);
     return reply.code(204).send();
+  });
+
+  // Admin moderation (nudge approval queue & ongoing chat viewer)
+
+  app.post("/api/admin/unlock", async (req, reply) => {
+    const account = await who(req);
+    const { key } = z.object({ key: z.string().min(1).max(200) }).parse(req.body);
+    if (!config.adminKey || !keyMatches(key)) {
+      throw new UserError(403, "bad_admin_key", "Invalid admin key.");
+    }
+    reply.setCookie(ADMIN_COOKIE, key, { ...cookieOptions, maxAge: rules.sessionDays * 86_400 });
+    return accounts.getMe(sql, account, true);
+  });
+  app.get("/api/admin/nudges", async (req) => {
+    await requireAdmin(req);
+    return { nudges: await invites.listNudges() };
+  });
+  app.post("/api/admin/nudges/:id/accept", async (req) => {
+    await requireAdmin(req);
+    return invites.decideNudge(byId.parse(req.params).id, "accept");
+  });
+  app.post("/api/admin/nudges/:id/reject", async (req) => {
+    await requireAdmin(req);
+    return invites.decideNudge(byId.parse(req.params).id, "reject");
+  });
+  app.get("/api/admin/chats", async (req) => {
+    await requireAdmin(req);
+    return { chats: await chats.adminListChats() };
+  });
+  app.get("/api/admin/chats/:id/messages", async (req) => {
+    await requireAdmin(req);
+    return { messages: await chats.adminMessages(byId.parse(req.params).id) };
   });
 
   // Live updates. The server only ever sends; anything the client sends is ignored.

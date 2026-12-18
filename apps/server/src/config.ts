@@ -25,6 +25,8 @@ export const config = {
   evolutionUrl: (process.env.EVOLUTION_API_URL ?? "").replace(/\/+$/, ""),
   evolutionKey: process.env.EVOLUTION_API_KEY ?? "",
   publicWebUrl: (process.env.PUBLIC_WEB_URL || process.env.WEB_ORIGIN || "https://touch-grass.deployinn.com").replace(/\/+$/, ""),
+  adminPhones: (process.env.ADMIN_PHONES ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  adminKey: process.env.ADMIN_KEY ?? "",
 };
 
 /**

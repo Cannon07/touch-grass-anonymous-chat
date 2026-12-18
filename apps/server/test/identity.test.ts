@@ -232,13 +232,16 @@ test("turning search off removes you from results but keeps your chats", async (
   assert.equal((await chat(by, id)).person!.name, p.realName);
 });
 
-test("inviting an unregistered phone number delivers the anonymous message as soon as they join", async () => {
+test("inviting an unregistered phone number queues a nudge until claimed or moderated", async () => {
   const sender = await named();
   const target = t.newcomer();
-  const res = (await sender.post("/api/contacts/invite", { phone: target.phone, text: "Guess who from work" })).json<{ status: string; token: string; senderName: string }>();
+  const res = (await sender.post("/api/contacts/invite", { phone: target.phone, text: "Guess who from work" })).json<{ status: string; token: string; senderName: string; queued: boolean }>();
   assert.equal(res.status, "invited");
+  assert.equal(res.queued, true);
   assert.ok(res.token && res.senderName);
   assert.deepEqual((await sender.get(`/api/invites/${res.token}`)).json(), { exists: true, claimed: false, senderName: res.senderName });
+
+  assert.equal((await sender.get("/api/admin/nudges")).statusCode, 403, "non-admins cannot open admin endpoints");
 
   await target.logIn();
   await target.post("/api/me/age", { birthDate: "1993-04-12", acceptTerms: true });

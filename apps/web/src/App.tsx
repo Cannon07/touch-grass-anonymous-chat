@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Chat, DistanceBand, Me, SearchResult } from "@touch-grass/shared";
+import { Admin } from "./Admin.tsx";
 import { api, connect, explain, Failure, subscribe } from "./api.ts";
 import { ChatList, ChatView } from "./Chats.tsx";
 import { Dev } from "./Dev.tsx";
 import { detectCitySilently } from "./location.ts";
-import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, SearchIcon } from "./Identity.tsx";
+import { AnonymousAvatar, ChatIcon, CloseIcon, CompassIcon, GearIcon, LogoMark, LogoutIcon, SearchIcon, ShieldIcon } from "./Identity.tsx";
 import { Avatar, Face, nameOf } from "./Face.tsx";
 import { Nearby } from "./Nearby.tsx";
 import { InviteClaimDialog, Search, StopNudgesDialog, ToLinkDialog } from "./Search.tsx";
@@ -112,12 +113,15 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
     ["nearby", "Nearby", <CompassIcon key="nearby" />],
     ["search", "Search people", <SearchIcon key="search" />],
     ["settings", "Settings", <GearIcon key="settings" />],
+    ...(me.isAdmin ? [["admin", "Admin", <ShieldIcon key="admin" />] as const] : []),
   ] as const;
   const displayName = me.profile.state === "verified" ? me.profile.name : me.username;
   const settingsOpen = tab === "settings" || tab === "you";
+  const adminOpen = tab === "admin";
+  const detailPaneOpen = settingsOpen || adminOpen;
 
   return (
-    <main className={`app${chatId ? " in-chat" : ""}${settingsOpen ? " settings-open" : ""}`} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
+    <main className={`app${chatId ? " in-chat" : ""}${detailPaneOpen ? " settings-open" : ""}`} style={{ "--side-w": `${sideWidth}px` } as React.CSSProperties}>
       <nav className="dock" aria-label="Main menu">
         <button type="button" className="dock-item dock-profile" aria-label={`${displayName}: Settings`}
           onClick={() => go("/settings")}>
@@ -204,7 +208,7 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           </>
         )}
 
-        {settingsOpen ? <ChatList chats={chats} currentId={chatId} />
+        {detailPaneOpen ? <ChatList chats={chats} currentId={chatId} />
           : tab === "search" ? <Search linkId={me.linkId} goToChat={goToChat} />
           : tab === "nearby" || tab === "to" ? <Nearby me={me} onMe={onMe} refresh={refresh} goToChat={goToChat} />
           : <ChatList chats={chats} currentId={chatId} />}
@@ -220,7 +224,8 @@ function Shell({ me, chats, tab, chatId, chat, unread, refresh, goToChat, loadCh
           if (e.key === "ArrowRight") setSideWidth((w) => Math.min(520, w + 16));
         }} />
       <div className="detail">
-        {settingsOpen ? <Settings me={me} onMe={onMe} onLogOut={onLogOut} />
+        {adminOpen ? <Admin me={me} onMe={onMe} />
+          : settingsOpen ? <Settings me={me} onMe={onMe} onLogOut={onLogOut} />
           : chat ? <ChatView key={chat.id} chat={chat} me={me} reload={loadChats} leave={() => { location.hash = "/chats"; }} />
           : chatId && chats ? <div className="empty"><p>This chat is no longer available.</p><a className="second" href="#/chats">Back to chats</a></div>
           : (

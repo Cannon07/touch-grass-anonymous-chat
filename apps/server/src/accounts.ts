@@ -150,7 +150,22 @@ export async function endSession(sql: Sql, token: string): Promise<void> {
   await sql`delete from identity.sessions where token_hash = ${hash("session", token)}`;
 }
 
-export async function getMe(sql: Sql, accountId: string): Promise<Me> {
+export async function isPhoneAdmin(sql: Sql, accountId: string): Promise<boolean> {
+  if (config.adminPhones.length === 0) return false;
+  const hashes: Buffer[] = [];
+  for (const raw of config.adminPhones) {
+    try {
+      hashes.push(hash("phone", normalisePhone(raw)));
+    } catch {
+      // Ignore malformed entries in ADMIN_PHONES.
+    }
+  }
+  if (hashes.length === 0) return false;
+  const [row] = await sql`select 1 from identity.accounts where id = ${accountId} and phone_hmac = any(${hashes}::bytea[])`;
+  return Boolean(row);
+}
+
+export async function getMe(sql: Sql, accountId: string, isAdmin = false): Promise<Me> {
   const devTools = config.devTools;
   const [row] = await sql<
     {
@@ -196,6 +211,7 @@ export async function getMe(sql: Sql, accountId: string): Promise<Me> {
     changeableAt: row.changeable_at!.toISOString(),
     visibleFrom: row.visible_from?.toISOString() ?? null,
     devTools,
+    ...(isAdmin && { isAdmin: true }),
   };
 }
 

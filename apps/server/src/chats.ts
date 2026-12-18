@@ -1,4 +1,4 @@
-import type { Chat, Message, ReportReason } from "@touch-grass/shared";
+import type { AdminChatMessage, AdminChatSummary, Chat, Message, ReportReason } from "@touch-grass/shared";
 import { createOneOffAlias, currentAlias, hash } from "./accounts.ts";
 import { block, blockedWith, namesKnownWith } from "./blocks.ts";
 import { rules } from "./config.ts";
@@ -374,5 +374,88 @@ export class Chats {
     await this.#sql`
       insert into chat.reports (reporter_alias_id, reported_alias_id, reason, note, evidence)
       values (${me.id}, ${id}, ${reason}, ${note}, ${this.#sql.json(evidence)})`;
+  }
+
+  /** Admin view: lists recent chats across the platform with participant labels and latest message. */
+  async adminListChats(): Promise<AdminChatSummary[]> {
+    const rows = await this.#sql<
+      {
+        id: string;
+        kind: "nearby" | "search";
+        state: "requested" | "ignored" | "accepted";
+        sender_name: string | null;
+        sender_alias: string | null;
+        recipient_name: string | null;
+        recipient_alias: string | null;
+        message_count: number;
+        last_text: string;
+        last_at: Date;
+      }[]
+    >`
+      select c.id, c.kind, c.state,
+        sp.real_name as sender_name, coalesce(sm.display_name, sal.name) as sender_alias,
+        rp.real_name as recipient_name, coalesce(rm.display_name, ral.name) as recipient_alias,
+        (select count(*)::int from chat.messages m where m.chat_id = c.id) as message_count,
+        coalesce(last.body, '') as last_text,
+        coalesce(last.created_at, c.created_at) as last_at
+      from chat.chats c
+      join chat.members sm on sm.chat_id = c.id and sm.is_sender
+      join identity.aliases sal on sal.id = sm.alias_id
+      left join identity.profiles sp on sp.account_id = sal.account_id
+      join chat.members rm on rm.chat_id = c.id and not rm.is_sender
+      join identity.aliases ral on ral.id = rm.alias_id
+      left join identity.profiles rp on rp.account_id = ral.account_id
+      left join lateral (
+        select body, created_at from chat.messages m where m.chat_id = c.id order by seq desc limit 1
+      ) last on true
+      order by last_at desc
+      limit 100`;
+
+    return rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      state: r.state,
+      senderLabel: r.sender_name ? `${r.sender_name} (${r.sender_alias ?? "anon"})` : (r.sender_alias ?? "Anonymous"),
+      recipientLabel: r.recipient_name ?? r.recipient_alias ?? "User",
+      messageCount: r.message_count,
+      lastText: r.last_text,
+      lastAt: r.last_at.toISOString(),
+    }));
+  }
+
+  /** Admin view: returns the full ordered transcript for any ongoing chat. */
+  async adminMessages(chatId: string): Promise<AdminChatMessage[]> {
+    const [exists] = await this.#sql`select 1 from chat.chats where id = ${chatId}`;
+    if (!exists) throw new UserError(404, "no_chat", "Chat not found.");
+    const rows = await this.#sql<
+      {
+        id: string;
+        real_name: string | null;
+        alias_name: string | null;
+        is_sender: boolean;
+        body: string;
+        withheld: boolean;
+        created_at: Date;
+      }[]
+    >`
+      select m.id, pr.real_name, coalesce(mem.display_name, al.name) as alias_name,
+        coalesce(mem.is_sender, false) as is_sender, m.body, m.withheld, m.created_at
+      from chat.messages m
+      join identity.aliases al on al.id = m.alias_id
+      left join chat.members mem on mem.chat_id = m.chat_id and mem.alias_id = m.alias_id
+      left join identity.profiles pr on pr.account_id = al.account_id
+      where m.chat_id = ${chatId}
+      order by m.seq asc
+      limit 500`;
+
+    return rows.map((r) => ({
+      id: r.id,
+      senderLabel: r.real_name
+        ? `${r.real_name}${r.is_sender && r.alias_name ? ` (${r.alias_name})` : ""}`
+        : (r.alias_name ?? "Anonymous"),
+      text: r.body,
+      withheld: r.withheld,
+      at: r.created_at.toISOString(),
+    }));
   }
 }

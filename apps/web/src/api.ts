@@ -1,4 +1,4 @@
-import type { ApiError, Chat, Me, Message, Nearby, ReportReason, SearchResult, SearchResults, ServerEvent } from "@touch-grass/shared";
+import type { AdminChatMessage, AdminChatSummary, AdminNudge, ApiError, Chat, Me, Message, Nearby, ReportReason, SearchResult, SearchResults, ServerEvent } from "@touch-grass/shared";
 
 /** A failure with a message that can be shown as it is. */
 export class Failure extends Error {
@@ -100,7 +100,15 @@ export const api = {
   search: (name: string) => post<SearchResults>("/search", { name }),
   matchContacts: (phones: string[]) => post<{ people: SearchResult[] }>("/contacts/match", { phones }),
   invitePhone: (phone: string, text: string) =>
-    post<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string; nudged: boolean }>("/contacts/invite", { phone, text }),
+    post<{ status: "opened"; chatId: string; sent: boolean } | { status: "invited"; token: string; senderName: string; nudged: boolean; queued?: boolean }>("/contacts/invite", { phone, text }),
+  admin: {
+    unlock: (key: string) => post<Me>("/admin/unlock", { key }),
+    nudges: () => call<{ nudges: AdminNudge[] }>("GET", "/admin/nudges"),
+    decideNudge: (id: string, action: "accept" | "reject") =>
+      post<{ status: AdminNudge["status"]; error: string | null }>(`/admin/nudges/${id}/${action}`),
+    chats: () => call<{ chats: AdminChatSummary[] }>("GET", "/admin/chats"),
+    messages: (id: string) => call<{ messages: AdminChatMessage[] }>("GET", `/admin/chats/${id}/messages`),
+  },
   previewInvite: (token: string) => call<{ exists: boolean; claimed: boolean; senderName: string | null }>("GET", `/invites/${encodeURIComponent(token)}`),
   claimInvite: (token: string) => post<{ self: boolean; chatId: string | null }>(`/invites/${encodeURIComponent(token)}/claim`),
   stopInvites: (token: string) => post<{ stopped: boolean }>(`/invites/stop/${encodeURIComponent(token)}`),
